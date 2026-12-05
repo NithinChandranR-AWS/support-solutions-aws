@@ -48,7 +48,7 @@ export function rawOrganization({ sync = {}, counts = {}, ...overrides } = {}) {
   return {
     org_id: ORG,
     alias: 'Acme',
-    discovery: { account_id: '111122223333', role_arn: 'arn:aws:iam::111122223333:role/ServiceQuotaAgentOrgReaderRole', kind: 'role', is_management_account: true, management_account_id: '111122223333' },
+    discovery: { account_id: '111122223333', role_arn: 'arn:aws:iam::111122223333:role/MultiAccountQuotaAgentOrgReaderRole', kind: 'role', is_management_account: true, management_account_id: '111122223333' },
     scope: { include_ou_ids: [OU_PROD], exclude_ou_ids: [], exclude_account_ids: [], include_management_account: false },
     defaults: { regions: ['us-east-1'], allowed_groups: ['platform-team'] },
     rules: [{ ou_id: OU_PROD, allowed_groups: ['payments'], regions: ['eu-west-1'] }],

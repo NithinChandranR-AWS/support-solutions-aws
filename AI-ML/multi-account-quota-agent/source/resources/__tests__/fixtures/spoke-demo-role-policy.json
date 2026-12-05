@@ -20,7 +20,7 @@
     }
    },
    {
-    "Sid": "AllowServiceQuotaAgentSessionTags",
+    "Sid": "AllowMultiAccountQuotaAgentSessionTags",
     "Effect": "Allow",
     "Principal": {
      "AWS": [
@@ -113,7 +113,7 @@
      }
     ]
    },
-   "PolicyName": "ServiceQuotaAgentReadOnly"
+   "PolicyName": "MultiAccountQuotaAgentReadOnly"
   }
  ]
 }

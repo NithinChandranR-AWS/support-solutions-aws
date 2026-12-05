@@ -89,10 +89,10 @@ describe("organization infrastructure", () => {
       const assume = statementsOf("AWS::IAM::Policy", "AgentRole").find((statement) => statement.Sid === "AssumeSpokeRoles")!;
       const rendered = (spoke: string, orgs: string) => render(assume.Resource, { AllowedSpokeAccountIds: spoke, AllowedOrganizationIds: orgs });
       const both = `${ID_A},${ID_B}`;
-      expect(rendered(both, "")).toEqual([`arn:*:iam::${ID_A}:role/ServiceQuotaAgentSpokeRole`, `arn:*:iam::${ID_B}:role/ServiceQuotaAgentSpokeRole`]);
-      expect(rendered("", "")).toEqual(["arn:aws:iam::*:role/ServiceQuotaAgentSpokeRole"]);
-      expect(rendered(both, ORG_ID)).toEqual(["arn:aws:iam::*:role/ServiceQuotaAgentSpokeRole"]);
-      expect(rendered("", ORG_ID)).toEqual(["arn:aws:iam::*:role/ServiceQuotaAgentSpokeRole"]);
+      expect(rendered(both, "")).toEqual([`arn:*:iam::${ID_A}:role/MultiAccountQuotaAgentSpokeRole`, `arn:*:iam::${ID_B}:role/MultiAccountQuotaAgentSpokeRole`]);
+      expect(rendered("", "")).toEqual(["arn:aws:iam::*:role/MultiAccountQuotaAgentSpokeRole"]);
+      expect(rendered(both, ORG_ID)).toEqual(["arn:aws:iam::*:role/MultiAccountQuotaAgentSpokeRole"]);
+      expect(rendered("", ORG_ID)).toEqual(["arn:aws:iam::*:role/MultiAccountQuotaAgentSpokeRole"]);
     });
   });
 
@@ -144,10 +144,10 @@ describe("organization infrastructure", () => {
     });
 
     test("the reader role name in the environment is the one the hub IAM allows", () => {
-      expect(ORG_READER_ROLE_NAME).toBe("ServiceQuotaAgentOrgReaderRole");
-      expect(environmentOf(AGENT).ORG_READER_ROLE_NAME).toBe("ServiceQuotaAgentOrgReaderRole");
+      expect(ORG_READER_ROLE_NAME).toBe("MultiAccountQuotaAgentOrgReaderRole");
+      expect(environmentOf(AGENT).ORG_READER_ROLE_NAME).toBe("MultiAccountQuotaAgentOrgReaderRole");
       const assume = statementsOf("AWS::IAM::ManagedPolicy", "AgentRole").find((statement) => statement.Sid === "AssumeOrgReaderRole")!;
-      expect(render(assume.Resource)).toBe("arn:aws:iam::*:role/ServiceQuotaAgentOrgReaderRole");
+      expect(render(assume.Resource)).toBe("arn:aws:iam::*:role/MultiAccountQuotaAgentOrgReaderRole");
     });
   });
 
@@ -166,7 +166,7 @@ describe("organization infrastructure", () => {
       expect(render(rule().Properties.State, { AllowedOrganizationIds: "" })).toBe("DISABLED");
       expect(render(rule().Properties.State, { AllowedOrganizationIds: ORG_ID })).toBe("ENABLED");
       const [target] = rule().Properties.Targets;
-      expect(JSON.parse(target.Input)).toEqual({ source: "service-quota-agent.schedule", action: "sync_all" });
+      expect(JSON.parse(target.Input)).toEqual({ source: "multi-account-quota-agent.schedule", action: "sync_all" });
       const [id] = functionByHandler(ORG_SYNC);
       expect(target.Arn).toEqual({ "Fn::GetAtt": [id, "Arn"] });
       expect(json.Parameters).toHaveProperty("OrgSyncSchedule");
@@ -258,7 +258,7 @@ describe("organization infrastructure", () => {
       expect(statements.map((statement) => statement.Sid)).toEqual(["AssumeOrgReaderRole", "OrganizationsReadInHubAccount"]);
       const [assume, read] = statements;
       expect(actionsOf(assume)).toEqual(["sts:AssumeRole", "sts:TagSession"]);
-      expect(render(assume.Resource)).toBe("arn:aws:iam::*:role/ServiceQuotaAgentOrgReaderRole");
+      expect(render(assume.Resource)).toBe("arn:aws:iam::*:role/MultiAccountQuotaAgentOrgReaderRole");
       expect(actionsOf(read).sort()).toEqual([...ORGANIZATIONS_READ_ACTIONS].sort());
       // Exactly the six operations accounts/org_discovery.py calls; ListChildren, ListParents and DescribeAccount are not granted.
       expect(actionsOf(read).sort()).toEqual(
@@ -297,7 +297,7 @@ describe("organization infrastructure", () => {
         ([, policy]) => !(policy as unknown as { Condition?: string }).Condition
       );
       unconditional.forEach(([id, policy]) => expect({ id, organizations: JSON.stringify(policy.Properties.PolicyDocument).includes("organizations:") }).toEqual({ id, organizations: false }));
-      expect(unconditional.map(([, policy]) => JSON.stringify(policy.Properties.PolicyDocument)).join("")).not.toContain("ServiceQuotaAgentOrgReaderRole");
+      expect(unconditional.map(([, policy]) => JSON.stringify(policy.Properties.PolicyDocument)).join("")).not.toContain("MultiAccountQuotaAgentOrgReaderRole");
     });
   });
 
@@ -310,11 +310,11 @@ describe("organization infrastructure", () => {
     });
 
     test("OrgOnboardingTemplate names the onboarding template file", () => {
-      expect(outputs().OrgOnboardingTemplate.Value).toBe("spoke/service-quota-agent-org-onboarding.template.yaml");
+      expect(outputs().OrgOnboardingTemplate.Value).toBe("spoke/multi-account-quota-agent-org-onboarding.template.yaml");
     });
 
     test("ExternalIdParameterPrefix is the SSM prefix under which the organization external ids are kept", () => {
-      expect(render(outputs().ExternalIdParameterPrefix.Value, { AWS_STACK: "x" })).toMatch(/^\/service-quota-agent\/.+\/accounts\/$/);
+      expect(render(outputs().ExternalIdParameterPrefix.Value, { AWS_STACK: "x" })).toMatch(/^\/multi-account-quota-agent\/.+\/accounts\/$/);
       // The prefix is the one the agent reads (ReadStackParameters) and writes (ManageAccountParameters, accounts/*).
       const write = statementsOf("AWS::IAM::Policy", "AgentRole").find((statement) => statement.Sid === "ManageAccountParameters")!;
       expect(JSON.stringify(write.Resource)).toContain("parameter");

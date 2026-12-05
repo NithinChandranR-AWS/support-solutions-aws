@@ -26,7 +26,7 @@ from qs_verify import checks_core, checks_model, checks_r2, checks_tier2  # noqa
 from qs_verify.framework import REGISTRY
 
 REAL = Path(__file__).resolve().parents[2]
-AGENT = "source/lambda/services/quotaIntelligenceAgent"
+AGENT = "source/lambda/services/quotaAgent"
 SELECTION = ["scripts/tests/test_published_docs.py", "scripts/tests/test_cost_documents.py",
              "scripts/tests/test_security_scope.py::test_permissions_doc_lists_every_policy_statement",
              "scripts/tests/test_security_scope.py::test_every_claim_of_the_security_scope_names_a_test_that_exists"]
@@ -92,20 +92,24 @@ def diagram(dst: Path) -> None:
 
 def moved(text: str) -> str:
     """The links of the documents after the cost estimate moved into docs/."""
-    return text.replace("(../COST_ESTIMATE.md)", "(COST_ESTIMATE.md)").replace("](docs/COST.md)", "](COST.md)").replace("](docs/MULTI_ACCOUNT.md)", "](MULTI_ACCOUNT.md)")
+    return text.replace("(../COST_ESTIMATE.md)", "(COST_ESTIMATE.md)").replace("](docs/MULTI_ACCOUNT.md)", "](MULTI_ACCOUNT.md)")
 
 
-COVERAGE = "Runs to cover the fleet = ceil(accounts x Regions x services / 3,000): 1,000 accounts in three Regions need 23 to 24 runs, about 70 hours."
+COVERAGE = ("Runs to cover the fleet = ceil(accounts x Regions x services / 3,000): 1,000 accounts in three Regions need 23 runs, about 70 hours. "
+            "In practice the rotation needs 24 runs, about 72 hours, because the hub account is read in every run and sits outside the rotation.")
 
 
 def estimate_text() -> str:
     source = (REAL / "docs/COST_ESTIMATE.md") if (REAL / "docs/COST_ESTIMATE.md").exists() else (REAL / "COST_ESTIMATE.md")
     text = source.read_text(encoding="utf-8")
     text = moved(re.sub(r"\nOlder documents in this repository.*?reused\.\n", "\n", text, flags=re.S))
-    text = re.split(r"\n## 9\. ", text)[0]          # sections 9 to 11 are written below, whatever the real estimate already holds
+    # Sections 9 to 11 are written below, whatever the real estimate already holds; the method sections after them are kept as they are,
+    # because the cost tests read the measurement method, the fleet-scan ceiling and the token cap out of them.
+    head = re.split(r"\n## 9\. ", text)[0]
+    method = ("\n## 12. " + text.split("\n## 12. ", 1)[1]) if "\n## 12. " in text else ""
     pricing = mc.load_pricing()
     capped = mc.scale_estimate(pricing, 1000, 1)["usd_capped_by_run_capacity"]
-    return text.rstrip() + f"""
+    return head.rstrip() + f"""
 
 ## 9. Choosing a model: token usage and cost by model class
 
@@ -124,7 +128,7 @@ Assumed figures, see `scripts/pricing.json`. {COVERAGE} The cap is {int(capped +
 ## 11. Evidence labels used in this document
 
 Measured, Modelled or Assumed.
-"""
+""" + method
 
 
 def build(dst: Path) -> Path:
@@ -133,11 +137,11 @@ def build(dst: Path) -> Path:
     for rel in ("scripts/pricing.json", "scripts/README.md", f"{AGENT}/src/catalog/services.json", f"{AGENT}/src/audit/events.py"):
         (dst / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(REAL / rel, dst / rel)
-    for name in ("COST", "DEMO", "ISOLATION", "MULTI_ACCOUNT", "OPERATIONS", "PLUGINS", "SERVICES"):
+    for name in ("ISOLATION", "MULTI_ACCOUNT", "OPERATIONS", "PLUGINS", "SERVICES"):
         write(dst, f"docs/{name}.md", moved((REAL / "docs" / f"{name}.md").read_text(encoding="utf-8")))
-    write(dst, "docs/AUDIT.md", (REAL / "docs/AUDIT.md").read_text(encoding="utf-8") + "\n| " + ", ".join(f"`{a}`" for a in actions) + " | actions of version 1.1.0 | success |\n")
+    write(dst, "docs/AUDIT.md", (REAL / "docs/AUDIT.md").read_text(encoding="utf-8") + "\n| " + ", ".join(f"`{a}`" for a in actions) + " | actions of the published version | success |\n")
     write(dst, "docs/COST_ESTIMATE.md", estimate_text())
-    write(dst, "source/resources/lib/service-quota-agent-parameters.ts", PARAMETERS)
+    write(dst, "source/resources/lib/multi-account-quota-agent-parameters.ts", PARAMETERS)
     write(dst, f"{AGENT}/src/accounts/organizations.py", "MAX_ORGANIZATIONS = 10\nSCAN_QUERIES_PER_ACCOUNT_REGION = 1200\n")
     write(dst, f"{AGENT}/src/workloads/models.py", "MAX_WORKLOADS = 50\n")
     write(dst, f"{AGENT}/src/keys.py", "KEYS = ['REGISTRY', 'ACCOUNT#', 'ORG#', 'WORKLOAD', 'W#', 'WLSNAP#']\n")
@@ -168,7 +172,7 @@ def build(dst: Path) -> Path:
           f"### Console labels\n\n{labels}\n")
     write(dst, "docs/WORKLOADS.md", f"# Workloads\n\n{limitation_for('docs/WORKLOADS.md')}\n\n{COVERAGE}\n\n### Limits\n\n| Label | Value | Constant |\n|---|---|---|\n| Workloads | 50 | `MAX_WORKLOADS` |\n\n"
           f"### Console labels\n\n{labels}\n")
-    write(dst, "docs/IMPLEMENTATION_GUIDE.md", "# Guide\n\n" + limitation_for("docs/IMPLEMENTATION_GUIDE.md") + "\n\nParameters: " + ", ".join(
+    write(dst, "docs/IMPLEMENTATION_GUIDE.md", "# Guide\n\n" + limitation_for("docs/IMPLEMENTATION_GUIDE.md") + f"\n\n{COVERAGE}\n\nParameters: " + ", ".join(
         ("ModelId", "ProactiveModelId", "AllowedSpokeAccountIds", "AllowedOrganizationIds", "FleetScanSchedule", "FleetScanModelMaxPerDay",
          "BedrockHourlyUsdThreshold", "InputUsdPerMillion", "OutputUsdPerMillion")) + f".\n\n{levers}\n")
     write(dst, "docs/PERMISSIONS.md", "# Permissions\n\n| Sid | Actions |\n|---|---|\n| `ModelRead` | bedrock:InvokeModel |\n")
@@ -179,10 +183,10 @@ def build(dst: Path) -> Path:
     write(dst, "source/resources/__tests__/stack.test.ts", "it('only /health is public', () => {});\n")
     diagram(dst)
     write(dst, "docs/ARCHITECTURE.md", "# Architecture\n\n## State and data stores\n\n| Key | Holds |\n|---|---|\n| `ACCOUNT#` | accounts |\n| `W#` | workloads |\n\n"
-          + "\n".join(f"- [{p}]({p})" for p in sorted(x.name for x in (dst / "docs").glob("*.md") if x.name != "ARCHITECTURE.md")) + f"\n\n" + f"![{ALT}](images/architecture.png)\n\n![{ALT}](images/scan-and-audit-flow.png)\n\n{limitation_for('docs/ARCHITECTURE.md')}\n")
+          + "\n".join(f"- [{p}]({p})" for p in sorted(x.name for x in (dst / "docs").glob("*.md") if x.name != "ARCHITECTURE.md")) + f"\n\n" + f"![{ALT}](images/architecture.png)\n\n![{ALT}](images/scan-and-audit-flow.png)\n\n{limitation_for('docs/ARCHITECTURE.md')}\n\n{COVERAGE}\n")
     docs = sorted(x.name for x in (dst / "docs").glob("*.md"))
     write(dst, "README.md", "# Sample\n\nStart with docs/ARCHITECTURE.md, docs/IMPLEMENTATION_GUIDE.md and docs/COST_ESTIMATE.md.\n\n"
-          + "\n".join(f"- [{p}](docs/{p})" for p in docs) + f"\n\n![{ALT}](docs/images/architecture.png)\n\n![{ALT}](docs/images/accounts-and-organizations.png)\n\n## Known limitations\n\n{limitation_for('README.md')}\n\n{levers}\n\n"
+          + "\n".join(f"- [{p}](docs/{p})" for p in docs) + f"\n\n![{ALT}](docs/images/architecture.png)\n\n![{ALT}](docs/images/accounts-and-organizations.png)\n\n## Known limitations\n\n{limitation_for('README.md')}\n\n{levers}\n\n{COVERAGE}\n\n"
           + "| Parameter | Default | Allowed | Meaning |\n|---|---|---|---|\n" + "\n".join(f"| `{n}` | {'`rate(3 hours)`' if n == 'FleetScanSchedule' else 'x'} | | d |" for n in sorted(
               m for m in re.findall(r'(?:text|number)\("([A-Za-z]+)"', PARAMETERS))) + "\n")
     return dst
@@ -217,6 +221,8 @@ def test_the_documentation_tests_pass_on_the_model_tree(tree):
     (lambda r: (r / "docs/SECURITY_SCOPE.md").write_text((r / "docs/SECURITY_SCOPE.md").read_text().replace("test_the_claim", "test_gone")),
      "test_every_claim_of_the_security_scope_names_a_test_that_exists"),
     (lambda r: (r / "docs/ARCHITECTURE.md").write_text((r / "docs/ARCHITECTURE.md").read_text().replace("`W#`", "`GHOST#`")), "test_state_key_prefixes_in_architecture_exist"),
+    (lambda r: (r / "docs/ORGANIZATIONS.md").write_text((r / "docs/ORGANIZATIONS.md").read_text().replace("23 runs, about 70 hours", "25 runs, about 75 hours")),
+     "test_coverage_time_is_given_with_the_formula_the_regions_and_the_cost_cap_as_a_curve"),
     (lambda r: (r / "docs/COST_ESTIMATE.md").write_text((r / "docs/COST_ESTIMATE.md").read_text().replace("| sonnet |", "| sonnet-x |", 1)), "test_model_class_table_equals_pricing_json"),
     (lambda r: (r / "docs/COST_ESTIMATE.md").write_text((r / "docs/COST_ESTIMATE.md").read_text().replace("Opus is not priced", "") + "\nClaude Opus costs 15 USD per million tokens.\n"), "test_no_invented_price"),
     (lambda r: png(r / "docs/images/architecture.png", 1200), "test_each_diagram_png_exists_and_has_the_size_of_its_design"),
@@ -241,7 +247,7 @@ def test_the_documentation_tests_pass_on_the_model_tree(tree):
     (lambda r: (r / "docs/WORKLOADS.md").write_text((r / "docs/WORKLOADS.md").read_text() + "\nSee `tests/unit/workloads/test_workloads_access.py::test_ghost`.\n"),
      "test_every_test_that_a_document_names_exists"),
     (lambda r: (r / "docs/WORKLOADS.md").write_text((r / "docs/WORKLOADS.md").read_text() + "\nSee the check LIVE-99.\n"),
-     "test_live_check_ids_named_in_the_documents_are_rows_of_the_status_table"),
+     "test_no_document_names_a_live_check_id"),
 ])
 def test_each_documentation_test_fails_when_its_convention_is_broken(tmp_path, breakage, expected):
     root = build(tmp_path / "export")

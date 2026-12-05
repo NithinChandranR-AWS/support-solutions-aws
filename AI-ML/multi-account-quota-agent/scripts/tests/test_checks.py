@@ -19,7 +19,7 @@ from qs_verify.http import Api, ApiResponse, extract_list
 
 ORIGIN = "https://app.example"
 HUB = "111122223333"
-ROLE = f"arn:aws:iam::{HUB}:role/ServiceQuotaAgentSpokeRole"
+ROLE = f"arn:aws:iam::{HUB}:role/MultiAccountQuotaAgentSpokeRole"
 OUTPUTS = {"StateTableName": "state", "AuditTableName": "audit", "AgentFunctionName": "fn", "FrontendUrl": ORIGIN}
 
 
@@ -324,7 +324,7 @@ def test_register_visibility_and_remove_flow():
             raise ClientError({"Error": {"Code": "ParameterNotFound", "Message": "x"}}, "GetParameter")
 
     ctx._clients["ssm"] = FakeSsm()
-    ctx.state["lambda_config"] = {"Environment": {"Variables": {"SSM_PREFIX": "/service-quota-agent/s"}}}
+    ctx.state["lambda_config"] = {"Environment": {"Variables": {"SSM_PREFIX": "/multi-account-quota-agent/s"}}}
     assert "secret deleted" in t2.remove_revokes(ctx)["detail"]
     assert "registered" not in ctx.state
 
@@ -391,7 +391,7 @@ def test_multi_account_checks_skip_without_a_spoke_role():
 
 def test_a_spoke_role_in_another_account_is_skipped_and_nothing_is_registered():
     """The checks register the hub account itself, and the API refuses a role of another account, so the check says so and calls nothing."""
-    for role in ("arn:aws:iam::444455556666:role/ServiceQuotaAgentSpokeRole", "ServiceQuotaAgentSpokeRole"):
+    for role in ("arn:aws:iam::444455556666:role/MultiAccountQuotaAgentSpokeRole", "MultiAccountQuotaAgentSpokeRole"):
         ctx = make_ctx(spoke_role_arn=role)
         with pytest.raises(CheckSkipped, match="not in the hub account"):
             t2.register_and_verify(ctx)
@@ -536,7 +536,7 @@ def test_alarm_action_passes_on_a_successful_action_and_puts_the_alarm_back(monk
 
 
 def test_alarm_action_fails_when_cloudwatch_could_not_publish(monkeypatch):
-    """The live defect of 2026-10-13: the topic policy had replaced the SNS default and CloudWatch was not allowed to publish."""
+    """A defect seen on a real deployment: the topic policy had replaced the SNS default and CloudWatch was not allowed to publish."""
     monkeypatch.setattr(core, "poll", lambda fn, *a, **k: fn())
     ctx, _ = alarm_ctx("Failed to execute action arn:aws:sns:us-east-1:111122223333:s-alerts")
     with pytest.raises(CheckFailed, match="AllowCloudWatchAlarmsToPublish"):

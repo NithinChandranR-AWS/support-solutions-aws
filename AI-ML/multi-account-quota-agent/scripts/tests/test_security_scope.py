@@ -149,7 +149,7 @@ def test_every_claim_of_the_security_scope_names_a_test_that_exists():
         for ref in references:
             if "::" in ref:
                 path, name = ref.split("::", 1)
-                target = ROOT / (path if path.startswith(("scripts/", "source/")) else f"source/lambda/services/quotaIntelligenceAgent/{path}")
+                target = ROOT / (path if path.startswith(("scripts/", "source/")) else f"source/lambda/services/quotaAgent/{path}")
                 if not target.exists():
                     problems.append(f"claim {number}: {path} does not exist")
                 elif target.suffix in (".ts", ".js"):

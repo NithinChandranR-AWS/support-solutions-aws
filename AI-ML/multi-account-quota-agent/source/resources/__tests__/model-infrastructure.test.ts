@@ -4,7 +4,7 @@
 import { Template } from "aws-cdk-lib/assertions";
 import * as fs from "fs";
 import * as path from "path";
-import { DEFAULT_MODEL_ID, DEFAULT_MODEL_INPUT_USD_PER_MILLION, DEFAULT_MODEL_OUTPUT_USD_PER_MILLION } from "../lib/service-quota-agent-parameters";
+import { DEFAULT_MODEL_ID, DEFAULT_MODEL_INPUT_USD_PER_MILLION, DEFAULT_MODEL_OUTPUT_USD_PER_MILLION } from "../lib/multi-account-quota-agent-parameters";
 import { evaluate, Parameters } from "./cfn-eval";
 import { synthHub } from "./hub-template";
 
@@ -47,7 +47,7 @@ describe("model infrastructure", () => {
   /** Renders a fragment for given parameter values; the pseudo parameters of a us-east-1 account stand in for the rest. */
   const render = (node: unknown, overrides: Parameters = {}) =>
     evaluate(node, { ...defaults(), ...overrides }, json.Conditions, {
-      unknownRef: (name) => ({ "AWS::Partition": "aws", "AWS::Region": "us-east-1", "AWS::AccountId": "123456789012", "AWS::StackName": "service-quota-agent" })[name] ?? `<${name}>`,
+      unknownRef: (name) => ({ "AWS::Partition": "aws", "AWS::Region": "us-east-1", "AWS::AccountId": "123456789012", "AWS::StackName": "multi-account-quota-agent" })[name] ?? `<${name}>`,
     });
 
   describe("parameters", () => {
@@ -345,7 +345,7 @@ describe("model infrastructure", () => {
       const statements = statementsOf("AWS::IAM::Policy", role).map((statement) => {
         if (!expandAllowList || statement.Sid !== "AssumeSpokeRoles") return statement;
         const ids = Array.from({ length: 25 }, (_, index) => String(100000000000 + index));
-        return { ...statement, Resource: ids.map((id) => `arn:*:iam::${id}:role/ServiceQuotaAgentSpokeRole`) };
+        return { ...statement, Resource: ids.map((id) => `arn:*:iam::${id}:role/MultiAccountQuotaAgentSpokeRole`) };
       });
       return JSON.stringify(statements).length;
     };

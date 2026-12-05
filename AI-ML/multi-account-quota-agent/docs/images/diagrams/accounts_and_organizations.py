@@ -110,7 +110,7 @@ BW = 940
 BR = BL + BW
 CX_L = BL + 265
 CX_R = BL + 685
-XD = CX_R + 195
+XD = CX_R + 231    # role-creation lane, right of the StackSet label and left of the account box
 XT = 885           # blue trunk
 XB = 940           # badge column
 B_TOP, B_H = 185, 285
@@ -147,12 +147,12 @@ with Diagram("accounts-and-organizations", filename=os.path.join(OUT_DIR, "accou
     ssm = inode(SystemsManagerParameterStore, "External ids\nParameter Store", 170, ya_)
     orgsync = inode(LambdaFunction, "OrgSync\nLambda function", 170, ys_)
     # right side nodes
-    a_s = inode(IAMRole, "ServiceQuotaAgent\nSpokeRole", AX, YA)
-    b_r = inode(IAMRole, "ServiceQuotaAgent\nOrgReaderRole", CX_L, YB)
-    b_ss = inode(CloudformationStack, "StackSet\nServiceQuotaAgent-\nSpoke", CX_R, YB)
-    m_s = inode(IAMRole, "ServiceQuotaAgent\nSpokeRole", CX_L, YM)
-    c_r = inode(IAMRole, "ServiceQuotaAgent\nOrgReaderRole", CX_L, YC)
-    c_ss = inode(CloudformationStack, "StackSet\nServiceQuotaAgent-\nSpoke", CX_R, YC)
+    a_s = inode(IAMRole, "MultiAccountQuotaAgent\nSpokeRole", AX, YA)
+    b_r = inode(IAMRole, "MultiAccountQuotaAgent\nOrgReaderRole", CX_L, YB)
+    b_ss = inode(CloudformationStack, "StackSet\nMultiAccountQuotaAgent-\nSpoke", CX_R, YB)
+    m_s = inode(IAMRole, "MultiAccountQuotaAgent\nSpokeRole", CX_L, YM)
+    c_r = inode(IAMRole, "MultiAccountQuotaAgent\nOrgReaderRole", CX_L, YC)
+    c_ss = inode(CloudformationStack, "StackSet\nMultiAccountQuotaAgent-\nSpoke", CX_R, YC)
 
     # hub: reads and runs as
     t1 = dot(FX0, ya_, GREY)

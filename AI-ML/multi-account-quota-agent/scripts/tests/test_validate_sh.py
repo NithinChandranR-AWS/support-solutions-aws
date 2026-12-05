@@ -3,7 +3,7 @@
 
 """scripts/validate.sh: a missing core file fails the run, a missing community file only warns.
 
-The script is part of a published tree and is not in the development tree, so these tests skip there. They copy it into a scratch
+The script is generated with the rest of the solution, so these tests skip where the tree does not hold it. They copy it into a scratch
 tree, which makes the result independent of what the real tree holds, and read the lines it prints.
 """
 
@@ -24,7 +24,7 @@ COMMUNITY = ("CONTRIBUTING.md", "CODE_OF_CONDUCT.md", "SECURITY.md", ".github/PU
 def script():
     path = ROOT / "scripts/validate.sh"
     if not path.exists():
-        pytest.skip("scripts/validate.sh is not in the development tree; this check runs on a published tree (QS_REPO_ROOT)")
+        pytest.skip("scripts/validate.sh is not in this tree; this check runs on a tree that holds it (QS_REPO_ROOT)")
     return path
 
 
@@ -51,7 +51,7 @@ def test_missing_core_files_fail_and_missing_community_files_only_warn(tmp_path,
     warned = {line.removeprefix("missing ").removesuffix(" (optional)") for line in lines_of(output, "warn")}
     assert status == 1 and "validate.sh: FAILED" in output
     for core in ("README.md", "NOTICE", "THIRD-PARTY-LICENSES", "requirements.txt", "pyproject.toml", ".env.example",
-                 "docs/ARCHITECTURE.md", "docs/IMPLEMENTATION_GUIDE.md", "spoke/service-quota-agent-spoke.template.yaml"):
+                 "docs/ARCHITECTURE.md", "docs/IMPLEMENTATION_GUIDE.md", "spoke/multi-account-quota-agent-spoke.template.yaml"):
         assert core in failed, f"{core} must stay a required file"
     assert warned == set(COMMUNITY)
     assert not failed & set(COMMUNITY)

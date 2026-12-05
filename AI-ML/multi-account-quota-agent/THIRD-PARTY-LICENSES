@@ -1,6 +1,7 @@
 THIRD-PARTY SOFTWARE
 
-Multi-Account Quota Agent itself is licensed under MIT-0 (see LICENSE). It depends on the open source packages below. The list is taken
+Multi-Account Quota Agent itself is licensed under MIT-0 (see the LICENSE file at the root of the repository that holds this
+solution). It depends on the open source packages below. The list is taken
 from the three npm lock files (the root, source/resources and frontend), from the resolved Python bundle of the Lambda functions
 (source/resources/bundling/constraints.txt) and from the Python packages that requirements.txt and the agent's
 requirements-dev.txt pin directly. Update it when you change a dependency. Each package remains under its own license: obtain

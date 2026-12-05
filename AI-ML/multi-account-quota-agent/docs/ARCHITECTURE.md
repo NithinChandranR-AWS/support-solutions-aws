@@ -38,7 +38,7 @@ How Multi-Account Quota Agent is built, how a request, a scan and an organizatio
 
 The hub is one CDK stack in one account and one Region. Other accounts, called spokes, hold one read-only IAM role and nothing else.
 
-![Architecture diagram, read left to right inside one Hub account (one Region). A user opens the console (CloudFront and S3) and signs in with the Cognito user pool; the console calls AWS WAF and an API Gateway REST API with a Cognito authorizer, which invokes the agent Lambda function (Strands agent). The agent reads external ids from Parameter Store, calls an Amazon Bedrock model (parameter ModelId) through a Bedrock guardrail, keeps the account registry, workloads and dashboard snapshots in a DynamoDB state table, and writes every action to an append-only DynamoDB audit table whose stream feeds an exporter Lambda function and an S3 audit archive with Object Lock and SSE-KMS. An EventBridge schedule (every 3 hours by default) starts the scanner Lambda function, which writes snapshots to the state table, calls the model through the same guardrail, and sends alerts to an Amazon SNS topic; a second schedule (daily by default) starts the OrgSync Lambda function (organizations only), which imports accounts into the state table. The agent and the scanner assume the ServiceQuotaAgentSpokeRole in a separate Spoke account (one per monitored account), and OrgSync assumes ServiceQuotaAgentOrgReaderRole in the Organization management account or delegated administrator, where a service-managed StackSet rolls the spoke role out.](images/architecture.png)
+![Architecture diagram, read left to right inside one Hub account (one Region). A user opens the console (CloudFront and S3) and signs in with the Cognito user pool; the console calls AWS WAF and an API Gateway REST API with a Cognito authorizer, which invokes the agent Lambda function (Strands agent). The agent reads external ids from Parameter Store, calls an Amazon Bedrock model (parameter ModelId) through a Bedrock guardrail, keeps the account registry, workloads and dashboard snapshots in a DynamoDB state table, and writes every action to an append-only DynamoDB audit table whose stream feeds an exporter Lambda function and an S3 audit archive with Object Lock and SSE-KMS. An EventBridge schedule (every 3 hours by default) starts the scanner Lambda function, which writes snapshots to the state table, calls the model through the same guardrail, and sends alerts to an Amazon SNS topic; a second schedule (daily by default) starts the OrgSync Lambda function (organizations only), which imports accounts into the state table. The agent and the scanner assume the MultiAccountQuotaAgentSpokeRole in a separate Spoke account (one per monitored account), and OrgSync assumes MultiAccountQuotaAgentOrgReaderRole in the Organization management account or delegated administrator, where a service-managed StackSet rolls the spoke role out.](images/architecture.png)
 
 ### How it works
 
@@ -63,16 +63,16 @@ The numbers in the picture are the steps of this list. A number that appears twi
 |---|---|---|
 | Console | `frontend/` | React and Cloudscape single-page app. Signs in with the Cognito authorization code flow and calls the API with the ID token. Pages: Dashboard, Workloads, Pipeline, Chat, Runs, Accounts, About. |
 | Hosting | `source/resources/lib/frontend-hosting.construct.ts` | Private S3 bucket behind CloudFront with origin access control, security headers, access logs. |
-| Stack | `source/resources/lib/service-quota-agent.stack.ts` | Cognito user pool and groups, the hosting, the agent construct, the outputs. Stack name and demo spoke come from CDK context. |
-| Agent construct | `source/resources/lib/quota-intelligence-agent.construct.ts` | API Gateway with the Cognito authorizer and a regional WAF, the agent Lambda, the state and audit tables, the Bedrock guardrail, the alarms and the budget. |
+| Stack | `source/resources/lib/multi-account-quota-agent.stack.ts` | Cognito user pool and groups, the hosting, the agent construct, the outputs. Stack name and demo spoke come from CDK context. |
+| Agent construct | `source/resources/lib/quota-agent.construct.ts` | API Gateway with the Cognito authorizer and a regional WAF, the agent Lambda, the state and audit tables, the Bedrock guardrail, the alarms and the budget. |
 | Audit archive | `source/resources/lib/audit-archive.construct.ts` | DynamoDB stream, exporter Lambda and the S3 bucket with Object Lock. |
 | Fleet scanner | `source/resources/lib/fleet-scanner.construct.ts` | Scheduled Lambda with its own role that scans the hub and the registered accounts and writes workload snapshots. |
 | Organization sync | `source/resources/lib/org-sync.construct.ts` | The OrgSync Lambda, its schedule and its alarms. Active while `AllowedOrganizationIds` is set. |
 | IAM | `source/resources/lib/agent-policies.ts`, `source/resources/lib/org-access.ts` | Every policy statement of the agent and scanner roles. See [PERMISSIONS.md](PERMISSIONS.md). |
-| Parameters | `source/resources/lib/service-quota-agent-parameters.ts` | The CloudFormation parameters of the stack. |
-| Agent | `source/lambda/services/quotaIntelligenceAgent/src/` | The Python code of the Lambda functions (agent, scanner, OrgSync, exporter). |
-| Spoke role | `spoke/service-quota-agent-spoke.template.yaml` | The read-only role deployed in each monitored account. |
-| Onboarding template | `spoke/service-quota-agent-org-onboarding.template.yaml` | The organization reader role and the service-managed StackSet that rolls the spoke role out. |
+| Parameters | `source/resources/lib/multi-account-quota-agent-parameters.ts` | The CloudFormation parameters of the stack. |
+| Agent | `source/lambda/services/quotaAgent/src/` | The Python code of the Lambda functions (agent, scanner, OrgSync, exporter). |
+| Spoke role | `spoke/multi-account-quota-agent-spoke.template.yaml` | The read-only role deployed in each monitored account. |
+| Onboarding template | `spoke/multi-account-quota-agent-org-onboarding.template.yaml` | The organization reader role and the service-managed StackSet that rolls the spoke role out. |
 
 ### The agent code
 
@@ -131,7 +131,7 @@ The pipeline (`POST /pipeline`) follows the same path without the model calls: i
 
 ### 2. The scheduled scan and the audit pipeline
 
-![The scheduled scan and the audit pipeline of Multi-Account Quota Agent. An EventBridge schedule starts the scanner function every 3 hours, and the scanner assumes the ServiceQuotaAgentSpokeRole in the spoke accounts and reads Service Quotas and CloudWatch in the hub. It writes the State table, calls Amazon Bedrock to summarize new findings, publishes to the SNS alert topic and writes scan events to the Audit table. The Agent function serves the console from the State table and writes an audit event for each action. The Audit table streams to the Exporter function, which writes the S3 audit archive; dead-letter queues and CloudWatch alarms report failures to SNS.](images/scan-and-audit-flow.png)
+![The scheduled scan and the audit pipeline of Multi-Account Quota Agent. An EventBridge schedule starts the scanner function every 3 hours, and the scanner assumes the MultiAccountQuotaAgentSpokeRole in the spoke accounts and reads Service Quotas and CloudWatch in the hub. It writes the State table, calls Amazon Bedrock to summarize new findings, publishes to the SNS alert topic and writes scan events to the Audit table. The Agent function serves the console from the State table and writes an audit event for each action. The Audit table streams to the Exporter function, which writes the S3 audit archive; dead-letter queues and CloudWatch alarms report failures to SNS.](images/scan-and-audit-flow.png)
 
 The numbers in the picture are the steps of [How it works](#how-it-works):
 
@@ -203,7 +203,7 @@ Everything below is in the state table (string keys `pk` and `sk`, time to live 
 | Prepared quota increase | `INCREASE#PROPOSAL` / `<sha256>` | a request that the chat tool prepared and has not submitted; the hash covers the approver and the request only; used once; `ttl` 10 minutes |
 | Quota list cache | `QUOTAS#<account>#<region>#<service>` | cached Service Quotas lists, fresh for 4 hours |
 
-The audit table (`pk = REQ#<correlation_id>`, `PIPELINE#<pipeline_id>`) is separate, append-only for the application roles, and streams to the archive ([AUDIT.md](AUDIT.md)). External ids are SSM SecureString parameters under `/service-quota-agent/<stack>/accounts/`; they are never stored in a table. The state table has point-in-time recovery, and deleting the stack deletes it.
+The audit table (`pk = REQ#<correlation_id>`, `PIPELINE#<pipeline_id>`) is separate, append-only for the application roles, and streams to the archive ([AUDIT.md](AUDIT.md)). External ids are SSM SecureString parameters under `/multi-account-quota-agent/<stack>/accounts/`; they are never stored in a table. The state table has point-in-time recovery, and deleting the stack deletes it.
 
 ## Trust boundaries and roles
 
@@ -227,13 +227,13 @@ Every figure carries its label: **Measured**, **Modelled**, **Assumed**, or **de
 | Registry listing | one cached `Query` per 60 seconds per container; about 0.9 MB for 1,000 imported members | Modelled from the item size |
 | Members imported per organization | 2,000; registered organizations per hub: 10 | design constants |
 | `ListAccounts` for 1,000 accounts | about 50 pages of 20 | Modelled from the AWS page size |
-| OU tree walk | the sync uses the OU paths of `ListAccounts` only when every account in the response carries them; otherwise it walks the tree with `ListOrganizationalUnitsForParent` and `ListAccountsForParent`, at least two paged calls per OU, paced at 0.2 s a call: 2,000 OUs are about 13 minutes of the 15-minute limit | Modelled from the pacing. `ListAccounts` returned `Paths` for both accounts of a sandbox organization on 2026-10-14 (read only, from its management account, with the SDK version that the function bundles). No account of that organization sat in an OU, so neither the walk nor a `Paths` value inside an OU was run on AWS, and that check did not repeat the call through a delegated administrator |
+| OU tree walk | the sync uses the OU paths of `ListAccounts` only when every account in the response carries them; otherwise it walks the tree with `ListOrganizationalUnitsForParent` and `ListAccountsForParent`, at least two paged calls per OU, paced at 0.2 s a call: 2,000 OUs are about 13 minutes of the 15-minute limit | Modelled from the pacing. `ListAccounts` returned `Paths` for both accounts of the organization that was checked (read only, from its management account, with the SDK version that the function bundles). No account of that organization sat in an OU, so neither the walk nor a `Paths` value inside an OU was checked on AWS, and that check did not repeat the call through a delegated administrator |
 | API Gateway integration timeout | 29 seconds; a chat answer must finish in 22 | AWS quota and design constant |
 | One scan run | about 3,000 account-Region-service tasks in the 15-minute Lambda limit, with 8 workers | Assumed |
 | A fleet of 1,000 accounts with 23 services in one Region | runs to cover the fleet = ceil(accounts x Regions x services / 3,000): 8 runs, 24 hours at the 3-hour default; coverage is partial in between and the next run continues | Modelled from the Assumed run capacity |
-| The same fleet in three Regions | 69,000 units: 23 to 24 runs, about 70 hours | Modelled from the Assumed run capacity |
+| The same fleet in three Regions | 69,000 units: 23 runs, about 70 hours. In practice the rotation needs 24 runs, about 72 hours: a run covers 43 whole accounts in three Regions, and the hub account is read in every run and sits outside the rotation, so the other 999 are covered in ceil(999 / 42) runs ([WORKLOADS.md](WORKLOADS.md), section 6) | Modelled from the Assumed run capacity |
 | Workloads and snapshots | 50 workloads; latest snapshot up to 350,000 compressed bytes; at most 1,500 rows stored | design constants |
-| Client memory per cached AWS client | 8.43 MB with a Session per client, 0.24 MB with one shared Session | Modelled from a measurement of 2026-10-12 on a workstation with `tracemalloc` (Python heap, fake credentials, no AWS call), `cloudwatch` clients, boto3 1.43; not measured on the Lambda runtime |
+| Client memory per cached AWS client | 8.43 MB with a Session per client, 0.24 MB with one shared Session | Modelled from a `tracemalloc` measurement outside AWS (Python heap, fake credentials, no AWS call), `cloudwatch` clients, boto3 1.43; not measured on the Lambda runtime |
 | Request body | 128 KiB; a larger body is refused with HTTP 413 before any route reads it; the web ACL rule for bodies above 8 KB only counts | design constant |
 | Lambda environment | 4,096 bytes; the largest environment of the stack is about 3,720 bytes | Modelled |
 | Scan cost for 1,000 accounts | about 376 USD a month capped by run capacity today (at an assumed 2 seconds a task; 751 USD at 1 second); 2,880 USD a month if every scan completed, in one Region | Assumed |
@@ -256,8 +256,8 @@ Sharding the scanner across several Lambda functions is not built; workload scop
 - Organization-wide trust is broader than a list of ids, and with organizations listed the account allow-list is enforced by Multi-Account Quota Agent, not by IAM.
 - Scans past about 3,000 account-Region-service units cover the fleet in rotation and show partial coverage.
 - Inference profile ARNs and application inference profiles are not supported in this release ([MODELS.md](MODELS.md)).
-- The Maturity table of the README lists the fleet trust shape, the onboarding stack with its StackSet and discovery through a delegated administrator as Partly run on 2026-10-13, in a sandbox organization with one member account. A role in a third account, an account that joins the organization later, a StackSet created from a delegated administrator and discovery through a resource-based delegation policy were not run.
-- Scale was tried only in a small sandbox. The largest organization tested on AWS had two accounts, so the limits above for large fleets (25 accounts in one interactive request, 2,000 imported members, runs to cover a fleet) are design constants, Modelled or Assumed.
+- The fleet trust shape, the onboarding stack with its StackSet and discovery through a delegated administrator were checked on AWS with one member account only. A role in a third account, an account that joins the organization later, a StackSet created from a delegated administrator and discovery through a resource-based delegation policy were not checked (the Maturity section of the README has the scope).
+- Scale was checked only at the smallest size. The largest organization checked on AWS had two accounts, so the limits above for large fleets (25 accounts in one interactive request, 2,000 imported members, runs to cover a fleet) are design constants, Modelled or Assumed.
 
 ## User journeys
 
@@ -299,7 +299,7 @@ Sharding the scanner across several Lambda functions is not built; workload scop
 | Scripts, templates and documents | `python -m pytest scripts/tests` | Python with the development requirements |
 | Acceptance against a deployed stack | `python scripts/verify_deployment.py --stack <stack> --region <region>` | AWS credentials, Python with `boto3` and `requests` |
 
-Trust semantics, StackSet acceptance and reads through a delegated administrator are Partly run in the Maturity table of the README (2026-10-13). The global default model resolved in five Regions and a direct call to it succeeded in three (Passed, 2026-10-13). The table lists each live check with its status and date and says what did not run.
+Trust semantics, StackSet acceptance and reads through a delegated administrator were checked on AWS with one member account only. The global default model resolved in five Regions and a direct call to it succeeded in three. The Maturity section of the README says what was checked on AWS and what was not.
 
 ## Regenerate the diagrams
 
@@ -337,4 +337,4 @@ AWS documentation that the documents of this solution rely on.
 
 ## More documents
 
-[IMPLEMENTATION_GUIDE.md](IMPLEMENTATION_GUIDE.md), [COST_ESTIMATE.md](COST_ESTIMATE.md), [COST.md](COST.md), [MODELS.md](MODELS.md), [ORGANIZATIONS.md](ORGANIZATIONS.md), [WORKLOADS.md](WORKLOADS.md), [MULTI_ACCOUNT.md](MULTI_ACCOUNT.md), [PERMISSIONS.md](PERMISSIONS.md), [SECURITY_SCOPE.md](SECURITY_SCOPE.md), [ISOLATION.md](ISOLATION.md), [AUDIT.md](AUDIT.md), [OPERATIONS.md](OPERATIONS.md), [PLUGINS.md](PLUGINS.md), [SERVICES.md](SERVICES.md), [DEMO.md](DEMO.md).
+[IMPLEMENTATION_GUIDE.md](IMPLEMENTATION_GUIDE.md), [COST_ESTIMATE.md](COST_ESTIMATE.md), [MODELS.md](MODELS.md), [ORGANIZATIONS.md](ORGANIZATIONS.md), [WORKLOADS.md](WORKLOADS.md), [MULTI_ACCOUNT.md](MULTI_ACCOUNT.md), [PERMISSIONS.md](PERMISSIONS.md), [SECURITY_SCOPE.md](SECURITY_SCOPE.md), [ISOLATION.md](ISOLATION.md), [AUDIT.md](AUDIT.md), [OPERATIONS.md](OPERATIONS.md), [PLUGINS.md](PLUGINS.md) and [SERVICES.md](SERVICES.md).

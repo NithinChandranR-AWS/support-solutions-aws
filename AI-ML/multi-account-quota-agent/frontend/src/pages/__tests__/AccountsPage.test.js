@@ -83,7 +83,7 @@ describe('AccountsPage', () => {
     expect(buttonTexts(wrapper)).not.toContain('Add account or organization');
     expect(buttonTexts(wrapper)).not.toContain('Verify');
     expect(buttonTexts(wrapper)).not.toContain('Remove');
-    expect(container.textContent).toContain('ServiceQuotaAgentSpokeRole');
+    expect(container.textContent).toContain('MultiAccountQuotaAgentSpokeRole');
     // The role reads Service Quotas and CloudWatch usage; CloudTrail and Logs Insights are optional and off in organization rollouts.
     expect(container.textContent).toContain('read Service Quotas and CloudWatch usage. Reading CloudTrail events and running CloudWatch Logs Insights queries are optional parts of the role');
     expect(container.textContent).toContain('off by default for accounts that an organization rolls out');
@@ -332,7 +332,7 @@ describe('AccountsPage', () => {
     endpoints.registerAccount.mockResolvedValue({
       externalId: 'ext-1234567890abcdef',
       templateUrl: '',
-      deployCommand: 'aws cloudformation deploy --stack-name service-quota-agent-spoke --template-file spoke/service-quota-agent-spoke.template.yaml',
+      deployCommand: 'aws cloudformation deploy --stack-name multi-account-quota-agent-spoke --template-file spoke/multi-account-quota-agent-spoke.template.yaml',
       verify: { ok: false, message: 'AccessDenied' },
     });
     endpoints.verifyAccount.mockResolvedValue({ ok: true, message: '' });
@@ -348,7 +348,7 @@ describe('AccountsPage', () => {
 
     expect(endpoints.registerAccount).toHaveBeenCalledWith('333333333333', { alias: 'Staging', regions: [], allowedGroups: [] });
     expect(container.textContent).toContain('ext-1234567890abcdef');
-    expect(container.textContent).toContain('aws cloudformation deploy --stack-name service-quota-agent-spoke');
+    expect(container.textContent).toContain('aws cloudformation deploy --stack-name multi-account-quota-agent-spoke');
     expect(container.textContent).toContain('The role is not reachable yet');
 
     await act(async () => button(wrapper, 'Verify').click());

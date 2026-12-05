@@ -199,7 +199,7 @@ export default function AddAccountWizard({ initialAccountId = '', notify, onClos
                 </SpaceBetween>
               ) : (
                 <Alert type="error" statusIconAriaLabel="Error">
-                  The API did not return a deploy command. Deploy spoke/service-quota-agent-spoke.template.yaml in the account with the external ID above.
+                  The API did not return a deploy command. Deploy spoke/multi-account-quota-agent-spoke.template.yaml in the account with the external ID above.
                 </Alert>
               )}
               {Boolean(registration.templateUrl) && <Box color="text-body-secondary">{`Template: ${registration.templateUrl}`}</Box>}

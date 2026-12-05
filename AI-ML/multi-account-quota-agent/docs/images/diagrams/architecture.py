@@ -88,18 +88,18 @@ with Diagram("", filename=os.path.join(OUT, NAME), show=False, direction="LR", g
                  width=str(w / 100.0), height=str((len(lines) * LH + 40) / 100.0), pos=at(x, y), fillcolor="white",
                  color=GREY, penwidth="2.2", labelloc="c", fontsize=str(CAP), fontcolor=INK, fontname=FONT, margin="0.04")
 
-    def ic(cls, nid, label, x, y, where="below", gap=10):
+    def ic(cls, nid, label, x, y, where="below", gap=10, size=LBL):
         cls("", nodeid=nid, pos=at(x, y), width="1.0", height="1.0")
         POS[nid] = (x, y)
         n = label.count("\n") + 1
         if where == "below":
-            text(label, x, y + 50 + gap + n * LH / 2)
+            text(label, x, y + 50 + gap + n * LH / 2, size=size)
         elif where == "above":
-            text(label, x, y - 50 - gap - n * LH / 2)
+            text(label, x, y - 50 - gap - n * LH / 2, size=size)
         elif where == "right":
-            text(label, x + 50 + 14, y, just="l")
+            text(label, x + 50 + 14, y, just="l", size=size)
         elif where == "left":
-            text(label, x - 50 - 14, y, just="r")
+            text(label, x - 50 - 14, y, just="r", size=size)
 
     def route(pts, color=INK, style="solid", head=True, tail=False, pw=None):
         """Polyline through px points; arrowhead at the last point (and at the first when tail)."""
@@ -157,9 +157,11 @@ with Diagram("", filename=os.path.join(OUT, NAME), show=False, direction="LR", g
     ic(Lambda, "sc", "Scanner\nfunction", XS, C)
     ic(Eventbridge, "eb", "EventBridge\nschedules", XO, C)
     ic(SNS, "sns", "Alerts\nAmazon SNS", XSN, D)
-    ic(IAMRole, "sp", "ServiceQuotaAgentSpokeRole\none per monitored account", XSP, BAND)
+    # The role name is broken over two lines at its word boundary, as the OrgReaderRole label below is, so that the
+    # label stays inside the spoke account box. One line of it is wider than the box.
+    ic(IAMRole, "sp", "MultiAccountQuotaAgent\nSpokeRole\none per monitored account", XSP, BAND, size=CAP)
     ic(IAMRole, "or", "", XOR, BAND)
-    text("ServiceQuotaAgent\nOrgReaderRole", XOR, BAND + 50 + 10 + 40, size=CAP)
+    text("MultiAccountQuotaAgent\nOrgReaderRole", XOR, BAND + 50 + 10 + 40, size=CAP)
     ic(Cloudformation, "ss", "", XSS, BAND)
     text("Service-managed\nStackSet", XSS, BAND + 50 + 10 + 40, size=CAP)
 

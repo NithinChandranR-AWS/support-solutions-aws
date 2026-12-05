@@ -10,7 +10,7 @@ import { IConstruct } from "constructs";
  * read this one list.
  */
 export const PROJECT_TAGS: Readonly<Record<string, string>> = {
-  Project: "ServiceQuotaAgent",
+  Project: "MultiAccountQuotaAgent",
   "auto-delete": "never",
 };
 

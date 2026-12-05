@@ -18,7 +18,7 @@ const VIA_SSM = { StringEquals: { "kms:ViaService": "ssm.{AWS::Region}.amazonaws
 const SCAN_MODEL = "if(ProactiveModelUnset, {ModelId}, {ProactiveModelId})";
 const INVOKE = ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"];
 const SPOKE_ASSUME =
-  'if(UseSpokeAccountAllowList, split(",", arn:*:iam::join(":role/ServiceQuotaAgentSpokeRole,arn:*:iam::", split(",", {AllowedSpokeAccountIds})):role/ServiceQuotaAgentSpokeRole), ["arn:{AWS::Partition}:iam::*:role/ServiceQuotaAgentSpokeRole"])';
+  'if(UseSpokeAccountAllowList, split(",", arn:*:iam::join(":role/MultiAccountQuotaAgentSpokeRole,arn:*:iam::", split(",", {AllowedSpokeAccountIds})):role/MultiAccountQuotaAgentSpokeRole), ["arn:{AWS::Partition}:iam::*:role/MultiAccountQuotaAgentSpokeRole"])';
 
 /** The key of a statement that has no Sid; the table then keys it by its sorted actions, as statementsByKey does. */
 const NO_SID = "-";
@@ -57,7 +57,7 @@ const SHARED = [
   statement("StateTable", "Allow", ["dynamodb:GetItem", "dynamodb:BatchGetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem", "dynamodb:Query"], ["{StateTable.Arn}"]),
   statement("AssumeSpokeRoles", "Allow", ["sts:AssumeRole", "sts:TagSession"], [SPOKE_ASSUME]),
   // Only the calls the code makes: GetParameter. No GetParameters, no GetParametersByPath.
-  statement("ReadStackParameters", "Allow", ["ssm:GetParameter"], [arn("ssm", "parameter/service-quota-agent/{AWS::StackName}/*")]),
+  statement("ReadStackParameters", "Allow", ["ssm:GetParameter"], [arn("ssm", "parameter/multi-account-quota-agent/{AWS::StackName}/*")]),
   statement("DecryptStackParametersThroughSsm", "Allow", ["kms:Decrypt"], [arn("kms", "key/*")], VIA_SSM),
   statement(NO_SID, "Allow", ["sns:Publish"], ["{AlertingAlertTopic}"]),
   statement(NO_SID, "Allow", ["kms:Decrypt", "kms:GenerateDataKey*"], ["{AlertingAlertsKey.Arn}"]),
@@ -72,7 +72,7 @@ const SHARED = [
     [`${PARTITION}:bedrock:*::foundation-model/*`, `${PARTITION}:bedrock:::foundation-model/*`],
     { ArnLike: { "bedrock:InferenceProfileArn": `${PARTITION}:bedrock:{AWS::Region}:*:inference-profile/${SCAN_MODEL}` } }
   ),
-  statement("AssumeOrgReaderRole", "Allow", ["sts:AssumeRole", "sts:TagSession"], [`${PARTITION}:iam::*:role/ServiceQuotaAgentOrgReaderRole`]),
+  statement("AssumeOrgReaderRole", "Allow", ["sts:AssumeRole", "sts:TagSession"], [`${PARTITION}:iam::*:role/MultiAccountQuotaAgentOrgReaderRole`]),
   statement(
     "OrganizationsReadInHubAccount",
     "Allow",
@@ -87,7 +87,7 @@ const SHARED = [
 /** The agent role: the shared statements, the account registration (the only role that writes parameters), the two function starts and the chat model. */
 const AGENT_ROLE = table(
   ...SHARED,
-  statement("ManageAccountParameters", "Allow", ["ssm:PutParameter", "ssm:DeleteParameter"], [arn("ssm", "parameter/service-quota-agent/{AWS::StackName}/accounts/*")]),
+  statement("ManageAccountParameters", "Allow", ["ssm:PutParameter", "ssm:DeleteParameter"], [arn("ssm", "parameter/multi-account-quota-agent/{AWS::StackName}/accounts/*")]),
   statement("EncryptAccountParametersThroughSsm", "Allow", ["kms:Encrypt", "kms:GenerateDataKey"], [arn("kms", "key/*")], VIA_SSM),
   statement("StartFleetScan", "Allow", ["lambda:InvokeFunction"], ["{FleetScanner.Arn}"]),
   statement("StartOrganizationSync", "Allow", ["lambda:InvokeFunction"], ["{OrgSyncOrgSyncFunction.Arn}"]),

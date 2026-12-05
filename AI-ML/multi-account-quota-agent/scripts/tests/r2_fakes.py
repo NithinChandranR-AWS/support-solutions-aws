@@ -1,7 +1,7 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: MIT-0
 
-"""In-memory stand-ins for the API of version 1.1.0 and for IAM, used by the tests of the model, organization, workload and scale checks. No AWS, no network.
+"""In-memory stand-ins for the API of the organization and workload features and for IAM, used by the tests of the model, organization, workload and scale checks. No AWS, no network.
 
 ``PathApi`` routes by method and path pattern (the ``FakeApi`` of test_checks.py does not pass the path to its handlers).
 ``Policy`` is a small evaluator of the Amazon Bedrock statements of docs/PERMISSIONS.md: it is how the tests prove that the policy-simulation

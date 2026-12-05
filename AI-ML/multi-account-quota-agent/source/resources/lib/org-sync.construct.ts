@@ -17,13 +17,13 @@ import { Construct } from "constructs";
 import { Alerting } from "./alerting.construct";
 import { managedLogGroup } from "./log-groups";
 import { grantOrganizationAccess, organizationEnvironment } from "./org-access";
-import { ServiceQuotaAgentParameters } from "./service-quota-agent-parameters";
+import { MultiAccountQuotaAgentParameters } from "./multi-account-quota-agent-parameters";
 
 const AGENT_METRICS_NAMESPACE = "QuotaMonitor/Agent";
 
 /** What the organization wiring needs from the agent construct. */
 export interface OrganizationWiringProps {
-  parameters: ServiceQuotaAgentParameters;
+  parameters: MultiAccountQuotaAgentParameters;
   /** True while AllowedOrganizationIds is not empty: the only time the organization IAM, the schedule and the alarms are active. */
   hasAllowedOrganizations: CfnCondition;
   code: lambda.Code;
@@ -83,7 +83,7 @@ export class OrgSync extends Construct {
       targets: [
         new targets.LambdaFunction(this.function, {
           retryAttempts: 0,
-          event: events.RuleTargetInput.fromObject({ source: "service-quota-agent.schedule", action: "sync_all" }),
+          event: events.RuleTargetInput.fromObject({ source: "multi-account-quota-agent.schedule", action: "sync_all" }),
         }),
       ],
     });

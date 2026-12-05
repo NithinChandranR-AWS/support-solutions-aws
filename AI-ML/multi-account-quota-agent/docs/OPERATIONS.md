@@ -29,11 +29,11 @@ The history must show "Successfully executed action"; "Failed to execute action"
 | `ExporterErrorAlarm`, `ExporterIteratorAgeAlarm` (audit exporter errors / stream iterator age) | the archive is not receiving events or is falling behind | Read the exporter's log group and fix the cause. The exporter retries a failing batch until the stream expires its records after 24 hours, so fix within a day. A message in the dead-letter queue means records were dropped: it carries only the shard id and sequence numbers, not the events (see "Audit archive gap"). |
 | `AgentErrorAlarm`, `AgentThrottleAlarm` (agent errors, throttles) | 5 or more errors, or 5 or more throttles, in 5 minutes | Agent log group; filter by the correlation id a user reports. Throttles mean the reserved concurrency is used up. |
 | `AgentDurationAlarm` (agent duration) | p99 Duration above 25 seconds in 2 of 3 five-minute periods | API Gateway stops waiting at 29 seconds, so callers see gateway errors well before the 300 second function timeout. Narrow `services`, accounts or Regions of the slow call, or use the fleet scan for broad sweeps. |
-| `ApiServerErrorAlarm` (API Gateway 5XX) | `5XXError` sum above 0 in 2 of 3 five-minute periods (stage metrics `ApiName` and `Stage`) | Read the access log group `/aws/apigw/quota-intelligence-agent-<stack>`: `status`, `integrationStatus` and `errorMessage` separate Lambda errors (502) from the 29 second integration timeout (504). The agent log group carries the Lambda request id; matching it to the gateway request id was not verified, so match by time and path. |
+| `ApiServerErrorAlarm` (API Gateway 5XX) | `5XXError` sum above 0 in 2 of 3 five-minute periods (stage metrics `ApiName` and `Stage`) | Read the access log group `/aws/apigw/quota-agent-<stack>`: `status`, `integrationStatus` and `errorMessage` separate Lambda errors (502) from the 29 second integration timeout (504). The agent log group carries the Lambda request id; matching it to the gateway request id was not verified, so match by time and path. |
 | `ApiLatencyAlarm` (API Gateway latency) | `Latency` p99 above 25,000 ms in 2 of 3 five-minute periods | Same causes as the agent duration alarm; the API figure also includes gateway time. Compare `responseLatency` in the access log with the `Duration` of the agent function for the same call (the `Duration` metric that `AgentDurationAlarm` uses, or the `Duration` value in the Lambda `REPORT` line, which names the Lambda request id); match the access log line to the agent log lines by time and path, as in the row above. |
 | `ScannerErrorAlarm` | the scanner function reports 1 or more errors in an hour: the fleet scan failed and quotas near their limits may go unnoticed | Read the scanner log group and the scanner dead-letter queue, then start a scan again (`POST /fleet/scan`). |
 | `ScannerDlqAlarm`, `ExporterDlqAlarm` (dead-letter queue depth, scanner and exporter) | a scan or a stream batch failed after retries | For the scanner queue, inspect the message and run the scan again (`POST /fleet/scan`) after fixing the cause. For the exporter queue, do not redrive; follow "Audit archive gap". The agent has no queue and no alarm of this kind: API Gateway calls it synchronously, and Lambda uses a dead-letter queue only for asynchronous invocations, so its failures show as errors, throttles, duration and the API alarms above. |
-| Monthly budget (`MonthlyBudgetUsd`, default 150 USD) | 50, 80, 100 percent of the budget, when `AlertEmail` is set | Review `docs/COST.md` and the caps. |
+| Monthly budget (`MonthlyBudgetUsd`, default 150 USD) | 50, 80, 100 percent of the budget, when `AlertEmail` is set | Review `docs/COST_ESTIMATE.md` and the caps. |
 
 ## Limits and defaults
 
@@ -66,7 +66,7 @@ Change settings through stack parameters and redeploy. Do not edit the Lambda en
 
 ### Lambda resource policy of the agent
 
-API Gateway invokes the agent function with one statement per API method in the resource-based policy of the function, and Lambda caps that policy at 20,480 bytes ([quota](https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html)). A statement is 370 to 480 bytes, depending on the length of its statement id and the function name, so the 28 methods that invoke the agent use about 10 to 13 KB and about 43 methods fit (Modelled from the statement size). The stack adds one permission per method and none for the console test invoke; the second permission per method overflowed the cap with 28 methods during a real deployment on 2026-10-13, and the stack rolled back with "The final policy size (20615) is bigger than the limit (20480)". A change that adds many routes must keep the total below the cap: a Jest test estimates the bytes from the synthesized template.
+API Gateway invokes the agent function with one statement per API method in the resource-based policy of the function, and Lambda caps that policy at 20,480 bytes ([quota](https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html)). A statement is 370 to 480 bytes, depending on the length of its statement id and the function name, so the 28 methods that invoke the agent use about 10 to 13 KB and about 43 methods fit (Modelled from the statement size). The stack adds one permission per method and none for the console test invoke; the second permission per method overflowed the cap with 28 methods during a real deployment, and the stack rolled back with "The final policy size (20615) is bigger than the limit (20480)". A change that adds many routes must keep the total below the cap: a Jest test estimates the bytes from the synthesized template.
 
 ### Lambda environment envelope
 
@@ -93,11 +93,11 @@ seconds that API Gateway allows." Narrow `services`, pick one account or Region,
 **The page says "The request did not complete."** The browser got no response at all, so this is not the 29-second
 limit (the gateway answers a call that ran too long with the message above). Look at the network, a VPN or proxy in the
 way, the sign-in, and the WAF rate rule, then try again. The `Reference` in the message is the id the browser sent as
-`X-Correlation-Id`. A chat call that arrived logs it as `correlation_id` in `/aws/lambda/quota-intelligence-agent-<stack>`,
-and any call that reached the API has a line in `/aws/apigw/quota-intelligence-agent-<stack>` (match it by time and source
+`X-Correlation-Id`. A chat call that arrived logs it as `correlation_id` in `/aws/lambda/quota-agent-<stack>`,
+and any call that reached the API has a line in `/aws/apigw/quota-agent-<stack>` (match it by time and source
 address). Finding neither means the call never arrived.
 
-**An API Gateway or duration alarm fires.** Open the access log group `/aws/apigw/quota-intelligence-agent-<stack>` and
+**An API Gateway or duration alarm fires.** Open the access log group `/aws/apigw/quota-agent-<stack>` and
 filter on `status`. A 504 with `integrationStatus` empty is the 29 second integration timeout: the agent function kept
 running (up to 300 seconds) after the gateway answered, so the model spend of that call is still incurred. A 502 is an
 agent error; find the request id in the agent log group. A cluster of 429 is the WAF rate rule or the stage throttle
@@ -177,13 +177,13 @@ once per cooldown and within the daily limit (`PROACTIVE_COOLDOWN_SECONDS`, `PRO
 | Guardrail version | when you change the filters | The stack publishes an immutable version; the agent references the version, not DRAFT. |
 | Price inputs of the spend alarm | when you change `ModelId` or Bedrock prices change | Update `InputUsdPerMillion` and `OutputUsdPerMillion` together with `ModelId`. At 0 only the default model is priced. |
 | Acceptance run | after each deployment of a test or demo stack, and before a demo | `python scripts/verify_deployment.py --stack <stack> --region <region>` (creates temporary Cognito users and other test data, see [scripts/README.md](../scripts/README.md)) |
-| Cost check | monthly | `scripts/measure_cost.py` for a sample window; compare with the Cost Explorer lines for the `Project=ServiceQuotaAgent` tag (activate it as a cost allocation tag first). `python scripts/measure_cost.py --print-fixed` prints the fixed monthly cost table that `docs/COST.md` explains. |
+| Cost check | monthly | `scripts/measure_cost.py` for a sample window; compare with the Cost Explorer lines for the `Project=MultiAccountQuotaAgent` tag (activate it as a cost allocation tag first). `python scripts/measure_cost.py --print-fixed` prints the fixed monthly cost table that `docs/COST_ESTIMATE.md` explains. |
 
 ## Tags and the resources that cannot carry them
 
-Every taggable resource of the app carries `Project=ServiceQuotaAgent` and `auto-delete=never` (the CDK app applies them; the
+Every taggable resource of the app carries `Project=MultiAccountQuotaAgent` and `auto-delete=never` (the CDK app applies them; the
 budget takes them as `ResourceTags` from the same list in `lib/tags.ts`). Two kinds of resource cannot carry tags, so
 they will not show in a Cost Explorer filter on `Project`:
 
-- **The CloudWatch dashboard** `ServiceQuotaAgent-<stack>`: the `AWS::CloudWatch::Dashboard` resource type has no tag property, so the dashboard carries no tags. It costs nothing while it is one of the first three in the account (3 USD otherwise).
+- **The CloudWatch dashboard** `MultiAccountQuotaAgent-<stack>`: the `AWS::CloudWatch::Dashboard` resource type has no tag property, so the dashboard carries no tags. It costs nothing while it is one of the first three in the account (3 USD otherwise).
 - **CDK custom resources** (`Custom::CDKBucketDeployment`, `Custom::S3AutoDeleteObjects`): CloudFormation custom resources have no tags. The Lambda functions and roles behind them are tagged (the S3 auto-delete provider through an aspect in `lib/tags.ts`, because the CDK declares it without a tag manager); the log groups Lambda creates for those functions on first use are not part of the template, carry no tags and never expire. Delete them with the stack's other leftovers if you remove the stack.

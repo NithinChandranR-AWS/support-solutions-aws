@@ -1,7 +1,7 @@
 // Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 // SPDX-License-Identifier: MIT-0
 
-// What version 1.1.0 adds to the chat store: a model without a price, a workload scope and the
+// What the second round of features adds to the chat store: a model without a price, a workload scope and the
 // selection block of a truncated selection. The older cases stay in chatStore.test.js.
 import { resetChat, retryLast, sendMessage } from '../chatStore';
 import { HISTORY_KEY, loadHistory, saveHistory } from '../storage';

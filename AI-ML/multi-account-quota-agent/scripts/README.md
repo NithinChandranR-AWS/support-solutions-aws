@@ -8,19 +8,18 @@ run also needs `requests`.
 |---|---|---|
 | `verify_deployment.py` | Acceptance tests of isolation, audit, caps, increase control, infrastructure settings, multi-account, plug-ins, fleet scan, service coverage, the configured model, organizations, workloads and the many-accounts prerequisites (48 checks). Writes a JSON report and exits non-zero on any failure. | About 0.2 USD of model use at list price for the checks marked as spending model calls (Modelled from the measured cost of the default model: up to eight chat questions at about 0.02 USD each and two probe calls); `--no-model-calls` skips them |
 | `measure_cost.py` | Reads Bedrock token counters and Lambda `REPORT` lines for a time window and prices them with `pricing.json` or with prices you pass; prints the model-class and scale tables of the cost estimate. | None |
-| `e2e_browser.py` | Optional Playwright walk-through of sign-in, a pipeline run, a chat question, a Runs reload, token-expiry recovery and the workloads (nine steps). | A few cents |
-| `sync_org_template.py` | Keeps the inline copy of the spoke template inside `spoke/service-quota-agent-org-onboarding.template.yaml` identical to `spoke/service-quota-agent-spoke.template.yaml`; `--check` changes nothing and exits 1 when they differ. Run it after you change the spoke template. | None (local files) |
+| `sync_org_template.py` | Keeps the inline copy of the spoke template inside `spoke/multi-account-quota-agent-org-onboarding.template.yaml` identical to `spoke/multi-account-quota-agent-spoke.template.yaml`; `--check` changes nothing and exits 1 when they differ. Run it after you change the spoke template. | None (local files) |
 | `pricing.json` | List prices with the date they were read and their sources, the model class of each priced model, the `scale.assumed` figures behind the many-accounts estimate, and the `fixed` monthly cost lines that `measure_cost.py` sums. | |
 | `tests/` | Unit tests of the scripts' logic (`pytest`, no network, no AWS). | |
 
-A file whose name contains `r2`, such as `qs_verify/checks_r2.py` or `tests/test_r2_checks.py`, was added with the features of version 1.1.0 (organizations, workloads, model selection, the request size limit and the cost at scale; see CHANGELOG.md in the root of the solution). The prefix has no other meaning.
+A file whose name contains `r2`, such as `qs_verify/checks_r2.py` or `tests/test_r2_checks.py`, belongs to the second round of features (organizations, workloads, model selection, the request size limit and the cost at scale). The prefix has no other meaning.
 
 ## Verify a deployment
 
 ```bash
 python3 -m venv .venv && . .venv/bin/activate
 pip install boto3==1.43.109 requests==2.34.2
-python scripts/verify_deployment.py --stack service-quota-agent --region us-east-1 --profile my-admin-profile
+python scripts/verify_deployment.py --stack multi-account-quota-agent --region us-east-1 --profile my-admin-profile
 ```
 
 `--region` is required on purpose: a shell variable such as `AWS_REGION` is not used.
@@ -105,7 +104,7 @@ and `DescribeContinuousBackups`; `s3:ListBucket`, `GetObject`, `GetObjectRetenti
 `GetBucketObjectLockConfiguration`, `GetBucketVersioning` on the archive bucket; `iam:SimulatePrincipalPolicy`
 on the agent role; `bedrock:GetGuardrail`; `lambda:GetFunctionConfiguration`; `logs:DescribeLogGroups`,
 `FilterLogEvents`; `servicequotas:ListRequestedServiceQuotaChangeHistoryByQuota`; `ssm:GetParameter` on
-`/service-quota-agent/<stack>/accounts/*`; `cloudtrail:LookupEvents`; `sqs:CreateQueue`, `SetQueueAttributes`,
+`/multi-account-quota-agent/<stack>/accounts/*`; `cloudtrail:LookupEvents`; `sqs:CreateQueue`, `SetQueueAttributes`,
 `GetQueueAttributes`, `ReceiveMessage`, `DeleteQueue`; `sns:Subscribe`, `Unsubscribe`; `sts:GetCallerIdentity`. For the model group:
 `lambda:InvokeFunction` on the agent and scanner functions (the model probe, whose actor is `system:model-probe`),
 `iam:SimulatePrincipalPolicy` on the agent and scanner roles, `cloudwatch:ListMetrics`, and `cloudformation:DescribeStacks` for the
@@ -117,12 +116,12 @@ account that holds real customer users.
 
 `verify-report-<stack>.json` (or `--json`) holds one entry per check with `status`, `detail`, `evidence` and the
 duration, and a summary. Tokens and passwords are never written. The hub account is shown as its last four
-digits. Keep the report with the deployment record; `docs/DEMO.md` lists which entries to show.
+digits. Keep the report with the deployment record.
 
 ## Measure cost
 
 ```bash
-python scripts/measure_cost.py --stack service-quota-agent --region us-east-1 \
+python scripts/measure_cost.py --stack multi-account-quota-agent --region us-east-1 \
   --start 2026-10-09T07:30:00Z --end 2026-10-09T07:50:00Z --questions 4 --guardrail --json cost.json
 ```
 
@@ -145,14 +144,15 @@ Every number it prints is Assumed (`pricing.json scale.assumed`) until a live me
 Run a window in which only your test questions used the model. Every caller of a model id shares one
 CloudWatch series, so a busy window overstates the cost per question. The script prints tokens per question,
 Bedrock, Lambda and Guardrail cost per question, and a monthly projection at several volumes. Dollar figures
-are tokens times list price, not a bill. See [docs/COST.md](../docs/COST.md) for the method and its limits.
+are tokens times list price, not a bill. See [docs/COST_ESTIMATE.md](../docs/COST_ESTIMATE.md),
+sections 12 to 15, for the method and its limits.
 
-Reference measurement of the default build, recorded in `pricing.json` (`measured.default_build`): 2026-10-15, 08:11 to 08:13 UTC,
-a stack deployed on 2026-10-14, 5 demo questions in one session, 9 model calls (1.8 per question), prompt caching on and
+Reference measurement of the default build, recorded with its window and its stack in `pricing.json`
+(`measured.default_build`): 5 demo questions in one session, 9 model calls (1.8 per question), prompt caching on and
 warm, global profile. Per question it read 3,218 input, 12,035 cache-read, 0 cache-write and 403 output tokens: 0.0193 USD of
 Bedrock and 0.000106 USD of Lambda at Sonnet 4.6 global-profile list prices (the cache prices are in `pricing.json`), and 76
-Guardrail text units through each of two policies in the window (0.0038 USD a question). The agent code changed after that deployment only in
-comments, the version string, a printed command, a greeting and one sentence of a tool description; the system prompt did not change.
+Guardrail text units through each of two policies in the window (0.0038 USD a question). That stack was deployed before this release: the
+agent code changed after it, including the name of the solution in the system prompt, and the five questions were not asked again on the released code.
 The first question after the prompt cache expired is Modelled for an average question: its first model call writes the cached prompt
 prefix (`cache_prefix_tokens` of `measured.default_build`, 6,686 tokens) at the cache-write price instead of reading it at the
 cache-read price. One such question was also measured (`measured.cold_question`, 0.0391 USD all in): a light question, so it costs less
@@ -164,20 +164,8 @@ The monthly projection adds the fixed monthly cost. It is not a constant in the 
 template. `python scripts/measure_cost.py --print-fixed` prints those lines and both totals without any AWS access;
 `--free-tier` projects with the fixed cost of a clean account with free tiers, and `--fixed-monthly <usd>` overrides it. The fleet scan lines are priced at the `FleetScanSchedule` default (`fixed.schedule`: every 3 hours, 240 scans a month), with the other cadences listed beside it; a test fails if the file and the stack parameter disagree. A Jest
 test fails when the template no longer has the resource counts the table was built from, so recount and edit the data file
-then; `scripts/tests/test_cost_documents.py` fails when `docs/COST_ESTIMATE.md` or `docs/COST.md` quote a different total, a different
+then; `scripts/tests/test_cost_documents.py` fails when `docs/COST_ESTIMATE.md` quotes a different total, a different
 model-class table or different scale figures.
-
-## Browser walk-through
-
-```bash
-pip install playwright==1.63.0 && playwright install chromium
-python scripts/e2e_browser.py --stack service-quota-agent --region us-east-1 --headed
-```
-
-The walk-through has nine steps: sign in, run a pipeline, ask a chat question, runs survive a reload, recover from an expired token, open
-the Workloads page (a viewer sees no Create button), create a workload (an approver), scan the workload, and the dashboard survives a reload.
-It creates a viewer and an approver and one workload, and removes them again. Failure screenshots go to `e2e-screenshots/`. The script's page
-labels are constants at the top of the file; change them if you rename a button.
 
 ## Unit tests
 

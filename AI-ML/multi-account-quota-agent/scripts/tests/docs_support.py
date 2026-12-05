@@ -3,10 +3,9 @@
 
 """Helpers of the documentation tests: where the published documents are, how to read them, and what the code declares.
 
-The tests run on the development tree and on a published tree (set ``QS_REPO_ROOT`` to the published tree). Three files exist only in
-a published tree: ``README.md`` (the development README is not published), ``docs/ARCHITECTURE.md`` and the agent README.
-``is_development_tree`` tells the two apart; tests that need one of them skip with that reason on the development tree and fail
-when the file is missing from a published tree.
+``QS_REPO_ROOT`` points the helpers at a copy of the repository other than the one that holds this file, which is how the
+documentation tests are also run against a small model tree. A test that needs a document it cannot find fails with the name
+of the missing file.
 """
 
 import ast
@@ -18,18 +17,10 @@ from typing import Dict, Iterable, List, Optional, Tuple
 import pytest
 
 ROOT = Path(os.environ.get("QS_REPO_ROOT", Path(__file__).resolve().parents[2]))
-AGENT = "source/lambda/services/quotaIntelligenceAgent"
+AGENT = "source/lambda/services/quotaAgent"
 SRC = ROOT / AGENT / "src"
-PARAMETERS_TS = ROOT / "source/resources/lib/service-quota-agent-parameters.ts"
+PARAMETERS_TS = ROOT / "source/resources/lib/multi-account-quota-agent-parameters.ts"
 LIB = ROOT / "source/resources/lib"
-
-# Directories under docs/ that never hold a published document.
-UNPUBLISHED_DIRS = ("docs/design",)
-
-
-def is_development_tree() -> bool:
-    """True for the working tree (it holds docs/design); false for a published tree, which has no internal design documents."""
-    return (ROOT / "docs/design").exists()
 
 
 def read(relative: str) -> str:
@@ -44,53 +35,22 @@ def require_file(relative: str) -> str:
     return path.read_text(encoding="utf-8")
 
 
-GENERATED_FILES = ("README.md", "docs/ARCHITECTURE.md")
-
-
-def generated_file(relative: str) -> Optional[str]:
-    """A file that only a published tree holds: its text; None on the development tree (its own README is not published, so it is never
-    judged as a published document); a failure when a published tree lacks it."""
-    if is_development_tree() and relative in GENERATED_FILES:
-        return None
-    path = ROOT / relative
-    if path.exists():
-        return path.read_text(encoding="utf-8")
-    pytest.fail(f"{relative} is missing from this tree")
-
-
-def skip_on_development_tree(relative: str) -> str:
-    text = generated_file(relative)
-    if text is None:
-        pytest.skip(f"{relative} is not in the development tree; this check runs on a published tree (QS_REPO_ROOT)")
-    return text
-
-
 def published_documents() -> List[Path]:
-    """Markdown files of the published repository that this tree holds: README (when generated), docs/*.md, scripts/README.md and friends."""
+    """Every Markdown file of the repository: the README, the policy files, the changelog, scripts/README.md and docs/."""
     found: List[Path] = []
     for relative in ("README.md", "CONTRIBUTING.md", "SECURITY.md", "CHANGELOG.md", "scripts/README.md"):
         path = ROOT / relative
-        if path.exists() and not (relative == "README.md" and is_development_tree()):
+        if path.exists():
             found.append(path)
     docs = ROOT / "docs"
     if docs.exists():
-        for path in sorted(docs.rglob("*.md")):
-            relative = path.relative_to(ROOT).as_posix()
-            if not any(relative.startswith(prefix + "/") for prefix in UNPUBLISHED_DIRS):
-                found.append(path)
+        found.extend(sorted(docs.rglob("*.md")))
     return found
 
 
 def docs_pages() -> List[Path]:
-    """The documents under docs/ (not docs/design), each of which must be linked from the README or the reference architecture."""
+    """The documents under docs/, each of which must be linked from the README or the reference architecture."""
     return [p for p in sorted((ROOT / "docs").glob("*.md"))]
-
-
-def strip_code(text: str) -> str:
-    """Markdown without fenced blocks and inline code, for prose rules."""
-    text = re.sub(r"```.*?```", "", text, flags=re.S)
-    text = re.sub(r"~~~.*?~~~", "", text, flags=re.S)
-    return re.sub(r"`[^`\n]*`", "", text)
 
 
 def section(text: str, heading: str, level: int = 2) -> Optional[str]:
@@ -108,7 +68,7 @@ def headings(text: str, level: int = 2) -> List[str]:
     return re.findall(rf"^{'#' * level}\s+(.+?)\s*$", re.sub(r"```.*?```", "", text, flags=re.S), re.M)
 
 
-# --- the stack parameters, read from the source as the README builder reads them --------------------------------------------------
+# --- the stack parameters, read from the source the way the parameter table of the README quotes them ------------------------------
 
 
 def _call_arguments(text: str, open_index: int) -> List[str]:

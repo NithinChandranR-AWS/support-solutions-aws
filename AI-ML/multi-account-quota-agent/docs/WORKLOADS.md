@@ -1,6 +1,6 @@
 # Workloads: one dashboard for each part of your estate
 
-A workload is a saved scope of services, accounts and Regions with its own dashboard, fed by the scheduled scan. You can define up to 50 of your own, for example one for production and one for test, and each gets a dashboard that survives a reload. This is not a Well-Architected workload review, and it is not the CloudWatch dashboard `ServiceQuotaAgent-<stack>`.
+A workload is a saved scope of services, accounts and Regions with its own dashboard, fed by the scheduled scan. You can define up to 50 of your own, for example one for production and one for test, and each gets a dashboard that survives a reload. This is not a Well-Architected workload review, and it is not the CloudWatch dashboard `MultiAccountQuotaAgent-<stack>`.
 
 ## 1. What a workload is and is not
 
@@ -95,7 +95,7 @@ The scheduled scan runs the union of the scopes of all enabled workloads once an
 
 The cost driver is the number of units the scan reads, because every unit means CloudWatch reads ([COST_ESTIMATE.md](COST_ESTIMATE.md), section 10):
 
-- One scan run completes about 3,000 units (Assumed). The unit is one account, one Region and one service: runs to cover the fleet = ceil(accounts x Regions x services / 3,000), hours = runs x the schedule interval. A 1,000-account fleet with 23 default services in one Region is 23,000 units and needs 8 runs, 24 hours at the 3-hour default; in three Regions it is 69,000 units, 23 to 24 runs, about 70 hours. Every account is read in rotation and the dashboards show partial coverage in between. Three services over 1,000 accounts in one Region are 3,000 units and fit one run.
+- One scan run completes about 3,000 units (Assumed). The unit is one account, one Region and one service: runs to cover the fleet = ceil(accounts x Regions x services / 3,000), hours = runs x the schedule interval. A 1,000-account fleet with 23 default services in one Region is 23,000 units and needs 8 runs, 24 hours at the 3-hour default; in three Regions it is 69,000 units, 23 runs, about 70 hours. In practice the rotation needs 24 runs, about 72 hours: a run covers 43 whole accounts in three Regions, and the hub account is read in every run and sits outside the rotation, so the other 999 are covered in ceil(999 / 42) runs (the rotation formula is in section 6). Every account is read in rotation and the dashboards show partial coverage in between. Three services over 1,000 accounts in one Region are 3,000 units and fit one run.
 - Narrow workloads are the lever: fewer services, fewer accounts, fewer Regions.
 - After you create workloads for the accounts you care about, turn the scan of All accounts off: choose **Workloads**, the row All accounts, **Edit**, switch the scan off; or call `PUT /workloads/all` with `{"scan_enabled": false, "revision": <n>}`.
 

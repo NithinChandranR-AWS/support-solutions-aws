@@ -13,7 +13,7 @@ import { synthHub } from "./hub-template";
 //  3. an alarm on a metric without dimensions needs the code to emit that metric without dimensions: an EMF line with a dimension
 //     publishes only the dimensioned series, so such an alarm would never see data (CloudWatch alarms cannot search).
 
-const AGENT_DIR = path.join(__dirname, "..", "..", "lambda", "services", "quotaIntelligenceAgent");
+const AGENT_DIR = path.join(__dirname, "..", "..", "lambda", "services", "quotaAgent");
 // QS_AGENT_SRC_DIR points the checks at another copy of the Python sources (for example a merged tree that is not this one).
 const SRC_DIR = process.env.QS_AGENT_SRC_DIR ?? path.join(AGENT_DIR, "src");
 

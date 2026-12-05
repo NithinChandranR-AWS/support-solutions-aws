@@ -3,7 +3,7 @@
 
 import { App, Stack } from "aws-cdk-lib";
 import { Template } from "aws-cdk-lib/assertions";
-import { createParameters } from "../lib/service-quota-agent-parameters";
+import { createParameters } from "../lib/multi-account-quota-agent-parameters";
 
 /**
  * Returns the groups of a regular expression that are repeated without an upper bound: a group followed by `*`, `+` or `{n,}`.

@@ -5,7 +5,7 @@
 
 The templates are resolved with the parameter values under test (conditions, Fn::If, Fn::Sub and the rest are evaluated by
 cfn_support.py), so the proofs are about what CloudFormation would create, not about the text. Trust semantics on AWS are not
-tested here: a check of the fleet trust shape was partly run on AWS on 2026-10-13 (docs/ORGANIZATIONS.md, Security notes, says what was
+tested here: a check of the fleet trust shape was partly run on AWS (docs/ORGANIZATIONS.md, Security notes, says what was
 not tested), not by this file. Needs PyYAML.
 """
 
@@ -43,7 +43,7 @@ TODAY_TRUST = {
             "Condition": {"StringEquals": {"sts:ExternalId": EXTERNAL_ID, "aws:PrincipalAccount": HUB}},
         },
         {
-            "Sid": "AllowServiceQuotaAgentSessionTags",
+            "Sid": "AllowMultiAccountQuotaAgentSessionTags",
             "Effect": "Allow",
             "Principal": {"AWS": [AGENT, SCANNER]},
             "Action": "sts:TagSession",
@@ -80,9 +80,9 @@ def test_default_trust_without_scanner_equals_todays(spoke):
 def test_default_policy_and_role_properties_are_todays(spoke):
     role = spoke_role(spoke)
     assert [s["Sid"] for s in policy_statements(role)] == TODAY_POLICY_SIDS
-    assert [p["PolicyName"] for p in role["Policies"]] == ["ServiceQuotaAgentReadOnly"]
-    assert role["RoleName"] == "ServiceQuotaAgentSpokeRole" and role["MaxSessionDuration"] == 3600
-    assert role["Tags"] == [{"Key": "Project", "Value": "ServiceQuotaAgent"}]
+    assert [p["PolicyName"] for p in role["Policies"]] == ["MultiAccountQuotaAgentReadOnly"]
+    assert role["RoleName"] == "MultiAccountQuotaAgentSpokeRole" and role["MaxSessionDuration"] == 3600
+    assert role["Tags"] == [{"Key": "Project", "Value": "MultiAccountQuotaAgent"}]
     by_sid = {s["Sid"]: s for s in policy_statements(role)}
     assert by_sid["CloudTrailLookup"]["Action"] == "cloudtrail:LookupEvents"
     assert by_sid["ThrottleEventQueries"]["Action"] == [
@@ -106,7 +106,7 @@ def test_principal_arn_condition_mode_shape(spoke):
         "StringEquals": {"sts:ExternalId": EXTERNAL_ID, "aws:PrincipalAccount": HUB},
         "ArnEquals": {"aws:PrincipalArn": [AGENT, SCANNER]},
     }
-    assert (tagging["Sid"], tagging["Principal"], tagging["Action"]) == ("AllowServiceQuotaAgentSessionTags", root, "sts:TagSession")
+    assert (tagging["Sid"], tagging["Principal"], tagging["Action"]) == ("AllowMultiAccountQuotaAgentSessionTags", root, "sts:TagSession")
     assert tagging["Condition"] == {
         "StringEquals": {"aws:PrincipalAccount": HUB},
         "ArnEquals": {"aws:PrincipalArn": [AGENT, SCANNER]},
@@ -215,7 +215,7 @@ def test_parameters_of_the_onboarding_template(onboarding):
     assert p["EnableDiagnosticReads"]["Default"] == "false" and p["EnableDiagnosticReads"]["AllowedValues"] == ["true", "false"]
     assert p["CreateOrgReaderRole"]["Default"] == "true" and p["CreateSpokeStackSet"]["Default"] == "true"
     assert p["TargetOrganizationalUnitIds"]["Default"] == "" and p["SpokeRegion"]["Default"] == "us-east-1"
-    assert p["StackSetName"]["Default"] == "ServiceQuotaAgent-Spoke" and p["EnableTrustedAdvisor"]["Default"] == "true"
+    assert p["StackSetName"]["Default"] == "MultiAccountQuotaAgent-Spoke" and p["EnableTrustedAdvisor"]["Default"] == "true"
     # No role-name parameters, no rotation parameter, no increase switch.
     forbidden = {"AllowIncreaseRequests", "ExternalIdNext", "SpokeRoleName", "OrgReaderRoleName", "MemberRoleName"}
     assert not forbidden & set(p)
@@ -309,7 +309,7 @@ def test_stackset_properties(onboarding):
     assert stack_set["Capabilities"] == ["CAPABILITY_NAMED_IAM"]
     assert stack_set["OperationPreferences"] == {
         "RegionConcurrencyType": "PARALLEL", "FailureTolerancePercentage": 10, "MaxConcurrentPercentage": 25}
-    assert stack_set["StackSetName"] == "ServiceQuotaAgent-Spoke"
+    assert stack_set["StackSetName"] == "MultiAccountQuotaAgent-Spoke"
     assert not {"AdministrationRoleARN", "ExecutionRoleName", "TemplateURL"} & set(stack_set)
     # One Region: IAM roles are global, a second Region would collide on the fixed role name.
     assert stack_set["StackInstancesGroup"] == [
@@ -347,9 +347,9 @@ def test_stackset_passes_the_fleet_trust_and_every_required_spoke_parameter(spok
     assert required <= set(parameters)
     assert parameters["HubScannerRoleArn"] == SCANNER and parameters["ExternalId"] == EXTERNAL_ID
     # The member role is the spoke default, never a parameter of the fleet rollout.
-    assert "SpokeRoleName" not in parameters and spoke["Parameters"]["SpokeRoleName"]["Default"] == "ServiceQuotaAgentSpokeRole"
+    assert "SpokeRoleName" not in parameters and spoke["Parameters"]["SpokeRoleName"]["Default"] == "MultiAccountQuotaAgentSpokeRole"
     member = Resolver(spoke, parameters).resource("SpokeRole")
-    assert member["RoleName"] == "ServiceQuotaAgentSpokeRole"
+    assert member["RoleName"] == "MultiAccountQuotaAgentSpokeRole"
     for caller in (AGENT, SCANNER):
         assert trust_allows(member["AssumeRolePolicyDocument"], action="sts:AssumeRole", principal_arn=caller, external_id=EXTERNAL_ID)
     assert not trust_allows(member["AssumeRolePolicyDocument"], action="sts:AssumeRole", principal_arn=OTHER_HUB_ROLE, external_id=EXTERNAL_ID)
@@ -358,10 +358,10 @@ def test_stackset_passes_the_fleet_trust_and_every_required_spoke_parameter(spok
 
 def test_reader_role(onboarding):
     role = Resolver(onboarding, ONBOARDING_PARAMS).resource("OrgReaderRole")
-    assert role["RoleName"] == "ServiceQuotaAgentOrgReaderRole" and role["MaxSessionDuration"] == 3600
-    assert role["Tags"] == [{"Key": "Project", "Value": "ServiceQuotaAgent"}]
+    assert role["RoleName"] == "MultiAccountQuotaAgentOrgReaderRole" and role["MaxSessionDuration"] == 3600
+    assert role["Tags"] == [{"Key": "Project", "Value": "MultiAccountQuotaAgent"}]
     [policy] = role["Policies"]
-    assert policy["PolicyName"] == "ServiceQuotaAgentOrganizationsRead"
+    assert policy["PolicyName"] == "MultiAccountQuotaAgentOrganizationsRead"
     [statement] = policy["PolicyDocument"]["Statement"]
     assert statement["Sid"] == "OrganizationsReadOnly" and statement["Resource"] == "*"
     # Exactly the six operations the hub calls (accounts/org_discovery.py); ListChildren, ListParents and DescribeAccount are not granted.
@@ -381,13 +381,13 @@ def test_reader_role(onboarding):
 
 
 def test_role_names_equal_hub_constants(spoke, onboarding):
-    settings = (REPO / "source/lambda/services/quotaIntelligenceAgent/src/settings.py").read_text(encoding="utf-8")
+    settings = (REPO / "source/lambda/services/quotaAgent/src/settings.py").read_text(encoding="utf-8")
     constants = (REPO / "source/resources/lib/agent-policies.ts").read_text(encoding="utf-8")
     reader = re.search(r"'ORG_READER_ROLE_NAME': \('([^']+)'", settings).group(1)
     member = re.search(r"'SPOKE_ROLE_NAME': \('([^']+)'", settings).group(1)
     assert re.search(r'export const SPOKE_ROLE_NAME = "%s";' % re.escape(member), constants)
-    assert onboarding["Resources"]["OrgReaderRole"]["Properties"]["RoleName"] == reader == "ServiceQuotaAgentOrgReaderRole"
-    assert spoke["Parameters"]["SpokeRoleName"]["Default"] == member == "ServiceQuotaAgentSpokeRole"
+    assert onboarding["Resources"]["OrgReaderRole"]["Properties"]["RoleName"] == reader == "MultiAccountQuotaAgentOrgReaderRole"
+    assert spoke["Parameters"]["SpokeRoleName"]["Default"] == member == "MultiAccountQuotaAgentSpokeRole"
 
 
 def test_every_output_and_the_trusted_access_commands_are_documented_in_the_template_comments():

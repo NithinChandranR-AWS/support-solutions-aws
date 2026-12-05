@@ -1,6 +1,6 @@
 {
-  "name": "service-quota-agent-infrastructure",
-  "version": "1.1.0",
+  "name": "multi-account-quota-agent-infrastructure",
+  "version": "1.0.0",
   "private": true,
   "description": "AWS CDK app that deploys Multi-Account Quota Agent: console, API, agent, audit trail and fleet scanner",
   "license": "MIT-0",

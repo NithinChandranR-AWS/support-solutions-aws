@@ -18,8 +18,8 @@ import pytest
 yaml = pytest.importorskip("yaml")
 
 REPO = Path(os.environ.get("QS_REPO_ROOT", Path(__file__).resolve().parents[2]))
-SPOKE = REPO / "spoke" / "service-quota-agent-spoke.template.yaml"
-ONBOARDING = REPO / "spoke" / "service-quota-agent-org-onboarding.template.yaml"
+SPOKE = REPO / "spoke" / "multi-account-quota-agent-spoke.template.yaml"
+ONBOARDING = REPO / "spoke" / "multi-account-quota-agent-org-onboarding.template.yaml"
 sys.path.insert(0, str(REPO / "scripts"))
 
 NO_VALUE = object()
@@ -204,10 +204,10 @@ def trust_allows(document: dict, *, action: str, principal_arn: str, external_id
 # ---------------------------------------------------------------- fixtures shared by the tests
 
 HUB = "111122223333"
-AGENT = f"arn:aws:iam::{HUB}:role/ServiceQuotaAgentRole"
-SCANNER = f"arn:aws:iam::{HUB}:role/ServiceQuotaAgentScannerRole"
+AGENT = f"arn:aws:iam::{HUB}:role/MultiAccountQuotaAgentRole"
+SCANNER = f"arn:aws:iam::{HUB}:role/MultiAccountQuotaAgentScannerRole"
 OTHER_HUB_ROLE = f"arn:aws:iam::{HUB}:role/SomeOtherRole"
-OTHER_ACCOUNT_AGENT = "arn:aws:iam::999988887777:role/ServiceQuotaAgentRole"
+OTHER_ACCOUNT_AGENT = "arn:aws:iam::999988887777:role/MultiAccountQuotaAgentRole"
 EXTERNAL_ID = "0123456789abcdef0123456789abcdef"
 SPOKE_PARAMS = {
     "HubAccountId": HUB,

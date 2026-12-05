@@ -16,9 +16,9 @@ from pathlib import Path
 
 import pytest
 
-from docs_support import ROOT, is_development_tree
+from docs_support import ROOT
 
-COPIED = ("docs", "scripts", "spoke", "source/resources/lib", "source/lambda/services/quotaIntelligenceAgent/src", "CHANGELOG.md")
+COPIED = ("docs", "scripts", "spoke", "source/resources/lib", "source/lambda/services/quotaAgent/src", "CHANGELOG.md")
 CLAIMS = "scripts/tests/test_doc_claims_match_code.py"
 
 
@@ -45,16 +45,12 @@ def pristine(tmp_path_factory):
     for relative in COPIED:
         source = ROOT / relative
         if source.is_dir():
-            shutil.copytree(source, root / relative, ignore=shutil.ignore_patterns("design", "__pycache__", "node_modules", "tests", ".pytest_cache"))
+            shutil.copytree(source, root / relative, ignore=shutil.ignore_patterns("__pycache__", "node_modules", "tests", ".pytest_cache"))
         elif source.exists():
             (root / relative).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source, root / relative)
     shutil.copytree(ROOT / "scripts/tests", root / "scripts/tests", ignore=shutil.ignore_patterns("__pycache__"))
-    if is_development_tree():
-        (root / "docs/design").mkdir(parents=True)          # the copy must look like the development tree: its README is not a published document
-    else:
-        for generated in ("README.md",):
-            shutil.copy2(ROOT / generated, root / generated)
+    shutil.copy2(ROOT / "README.md", root / "README.md")     # the claim tests read the README as well as the guides
     return root
 
 

@@ -33,7 +33,7 @@ def _route(body=(), query=(), approver_only=False, note=""):
     return Route(frozenset(body), frozenset(query), approver_only, note)
 
 
-# The routes of the deployed API (API Gateway resources in source/resources/lib/quota-intelligence-agent.construct.ts and
+# The routes of the deployed API (API Gateway resources in source/resources/lib/quota-agent.construct.ts and
 # the route table of src/lambda_handler.py). {id} stands for any path parameter.
 API: Dict[Tuple[str, str], Route] = {
     ("GET", "/health"): _route(note="public, answered by API Gateway"),

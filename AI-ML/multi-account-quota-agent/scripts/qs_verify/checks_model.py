@@ -5,7 +5,7 @@
 
 The model is a free-text stack parameter, so these checks read what the stack really uses (stack outputs, Lambda
 environments, ``GET /model``) and prove that IAM and Amazon Bedrock accept it. ``model_probe`` is the only check of this module that
-calls the model: a probe used about 1,250 input and 70 output tokens with the default model (measured on 2026-10-13).
+calls the model: a probe used about 1,250 input and 70 output tokens with the default model (measured).
 """
 
 import json
@@ -23,7 +23,7 @@ SCANNER_OUTPUT = "FleetScannerFunctionName"
 
 
 def effective_ids(ctx: Ctx) -> Dict[str, str]:
-    """The chat and scan model ids the stack reports. A stack without the two outputs is older than version 1.1.0: that is a failure."""
+    """The chat and scan model ids the stack reports. A stack without the two outputs predates the model feature: that is a failure."""
     outputs = ctx.settings.outputs
     missing = [k for k in (OUTPUT_EFFECTIVE_MODEL_ID, OUTPUT_EFFECTIVE_PROACTIVE_MODEL_ID) if not outputs.get(k)]
     if missing:
@@ -159,7 +159,7 @@ def model_iam(ctx: Ctx):
 
 def invoke_probe(ctx: Ctx, function_name: str, role: str) -> Dict[str, Any]:
     """Direct invoke of the model probe. It is not an HTTP route; the operator needs lambda:InvokeFunction."""
-    payload = {"service_quota_agent_action": MODEL_PROBE_ACTION, "model": role}
+    payload = {"multi_account_quota_agent_action": MODEL_PROBE_ACTION, "model": role}
     response = ctx.client("lambda").invoke(FunctionName=function_name, InvocationType="RequestResponse",
                                            Payload=json.dumps(payload).encode("utf-8"))
     raw = response["Payload"].read()

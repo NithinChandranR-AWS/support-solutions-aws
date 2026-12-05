@@ -12,7 +12,7 @@ import PluginsPanel from '../components/about/PluginsPanel';
 import TextContent from '@cloudscape-design/components/text-content';
 
 // Each answer is a few [lead, text] points and the document in the repository that has the detail (shown as text, not a link).
-// No cost figure is printed here: the numbers are in docs/COST.md, which is where they are measured and kept current.
+// No cost figure is printed here: the numbers are in docs/COST_ESTIMATE.md, which is where they are measured and kept current.
 const CUSTOMER_QUESTIONS = [
   {
     id: 'multi-account',
@@ -42,7 +42,7 @@ const CUSTOMER_QUESTIONS = [
       ['Spend is capped per user', 'a daily request cap and a daily token cap apply to each user. An alarm and a monthly budget notify you when spend is high; they do not stop anything.'],
       ['Where the numbers are', 'the fixed cost and the per-answer cost, and how each was measured or modelled, are in the document below. They are not repeated here, so this page cannot disagree with it.'],
     ],
-    docs: 'docs/COST.md',
+    docs: 'docs/COST_ESTIMATE.md',
   },
   {
     id: 'audit',

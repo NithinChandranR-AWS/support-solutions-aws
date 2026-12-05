@@ -6,9 +6,9 @@ import { NagSuppressions } from "cdk-nag";
 import * as path from "path";
 import { SPOKE_ROLE_NAME } from "./agent-policies";
 
-export const SPOKE_TEMPLATE_FILE = path.join(__dirname, "../../../spoke/service-quota-agent-spoke.template.yaml");
+export const SPOKE_TEMPLATE_FILE = path.join(__dirname, "../../../spoke/multi-account-quota-agent-spoke.template.yaml");
 
-export interface ServiceQuotaAgentSpokeDemoProps extends StackProps {
+export interface MultiAccountQuotaAgentSpokeDemoProps extends StackProps {
   hubAgentRoleArn: string;
   hubScannerRoleArn: string;
   /** The external id returned when the account was registered in Multi-Account Quota Agent. */
@@ -26,8 +26,8 @@ export const EXTERNAL_ID_PATTERN = /^[A-Za-z0-9+=,.@:/_-]{16,1224}$/;
  * can be replaced later with a stack update (scripts/verify_deployment.py does that when the hub generated another one).
  * Unlike a standalone deployment, the default is visible in the synthesized template.
  */
-export class ServiceQuotaAgentSpokeDemo extends Stack {
-  constructor(scope: App, id: string, props: ServiceQuotaAgentSpokeDemoProps) {
+export class MultiAccountQuotaAgentSpokeDemo extends Stack {
+  constructor(scope: App, id: string, props: MultiAccountQuotaAgentSpokeDemoProps) {
     super(scope, id, props);
     const spoke = new include.CfnInclude(this, "Spoke", {
       templateFile: SPOKE_TEMPLATE_FILE,

@@ -12,7 +12,7 @@ audit action is in the backend's audit/events.py, so a rename in the backend can
 SELECT_ALL = "*"
 SELECT_HUB = "self"
 
-# Routes added in version 1.1.0. {id} stands for any path parameter, as in plan.API.
+# Routes added by the organization and workload features. {id} stands for any path parameter, as in plan.API.
 ROUTE_MODEL = ("GET", "/model")
 ROUTE_ACCOUNTS_SUMMARY = ("GET", "/accounts/summary")
 ROUTE_ACCOUNTS_RESOLVE = ("POST", "/accounts/resolve")
@@ -47,7 +47,7 @@ WORKLOAD_BODY_FIELDS = (
 )
 ACCOUNTS_LIST_QUERY = ("limit", "next_token", "q", "org_id", "ou_id", "status", "source")
 
-# Audit actions added in version 1.1.0; the strings of audit/events.py.
+# Audit actions added by the organization and workload features; the strings of audit/events.py.
 AUDIT_ORGANIZATIONS_REGISTERED = "organizations.registered"
 AUDIT_ORGANIZATIONS_REMOVED = "organizations.removed"
 AUDIT_ORGANIZATIONS_SYNC_REQUESTED = "organizations.sync_requested"
@@ -75,14 +75,14 @@ METRIC_FLEET_SCAN_TARGETS_PLANNED = "FleetScanTargetsPlanned"
 METRIC_FLEET_SCAN_TARGETS_SKIPPED = "FleetScanTargetsSkipped"
 METRIC_FLEET_SCAN_TARGETS_UNREACHABLE = "FleetScanTargetsUnreachable"
 
-# Stack outputs added in version 1.1.0. The first two are required outputs of verify_deployment.
+# Stack outputs added by the model feature. The first two are required outputs of verify_deployment.
 OUTPUT_EFFECTIVE_MODEL_ID = "EffectiveModelId"
 OUTPUT_EFFECTIVE_PROACTIVE_MODEL_ID = "EffectiveProactiveModelId"
 OUTPUT_ORG_SYNC_FUNCTION_NAME = "OrgSyncFunctionName"
 OUTPUT_ORG_ONBOARDING_TEMPLATE = "OrgOnboardingTemplate"
 OUTPUT_EXTERNAL_ID_PARAMETER_PREFIX = "ExternalIdParameterPrefix"
 
-# Values of auth.denied.details.attempted that version 1.1.0 adds.
+# Values of auth.denied.details.attempted that the organization and workload features add.
 ATTEMPT_ORGANIZATIONS_REGISTER = "organizations.register"
 ATTEMPT_WORKLOADS_CREATE = "workloads.create"
 
@@ -105,5 +105,5 @@ MODEL_PROBE_ROLES = ("chat", "scan")
 MODEL_PROBE_SLOW_MS = 10_000
 
 # The only role names the hub IAM allows.
-SPOKE_ROLE_NAME = "ServiceQuotaAgentSpokeRole"
-ORG_READER_ROLE_NAME = "ServiceQuotaAgentOrgReaderRole"
+SPOKE_ROLE_NAME = "MultiAccountQuotaAgentSpokeRole"
+ORG_READER_ROLE_NAME = "MultiAccountQuotaAgentOrgReaderRole"

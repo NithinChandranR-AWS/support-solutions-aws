@@ -19,7 +19,7 @@ from r2_fakes import FakeIam, FakeLambda, PathApi, Policy, bedrock_statements, r
 from test_checks import FakeAudit, make_ctx
 
 REPO = Path(os.environ.get("QS_REPO_ROOT", Path(__file__).resolve().parents[2]))
-BACKEND = REPO / "source/lambda/services/quotaIntelligenceAgent/src"
+BACKEND = REPO / "source/lambda/services/quotaAgent/src"
 
 HUB = "111122223333"
 REGION = "eu-west-1"
@@ -342,8 +342,8 @@ def test_model_probe_invokes_the_agent_for_chat_and_the_scanner_for_scan():
     assert "tool call ok on chat and scan" in model.model_probe(ctx)["detail"]
     lam = ctx._clients["lambda"]
     assert [(i["function"], i["type"], i["event"]) for i in lam.invocations] == [
-        ("agent-fn", "RequestResponse", {"service_quota_agent_action": "model_probe", "model": "chat"}),
-        ("scanner-fn", "RequestResponse", {"service_quota_agent_action": "model_probe", "model": "scan"})]
+        ("agent-fn", "RequestResponse", {"multi_account_quota_agent_action": "model_probe", "model": "chat"}),
+        ("scanner-fn", "RequestResponse", {"multi_account_quota_agent_action": "model_probe", "model": "scan"})]
     assert "model_probe" in ctx.state
 
 
@@ -588,7 +588,7 @@ def test_organizations_isolation_allows_an_organization_the_viewer_has_a_member_
 
 
 def iam_for_spoke(listed, role=AGENT_ROLE, leak=False):
-    resources = [f"arn:aws:iam::{a}:role/ServiceQuotaAgentSpokeRole" for a in listed] + (["arn:aws:iam::*:role/ServiceQuotaAgentSpokeRole"] if leak else [])
+    resources = [f"arn:aws:iam::{a}:role/MultiAccountQuotaAgentSpokeRole" for a in listed] + (["arn:aws:iam::*:role/MultiAccountQuotaAgentSpokeRole"] if leak else [])
     return FakeIam({role: Policy([{"resources": resources}])})
 
 
@@ -611,7 +611,7 @@ def test_spoke_allow_list_is_iam_enforced_when_no_organization_is_listed():
     ctx.state["lambda_config"]["Role"] = AGENT_ROLE
     assert r2.spoke_allow_list_is_iam_enforced(ctx)["enforced_by"] == "iam"
     request = ctx._clients["iam"].requests
-    assert request[0]["actions"] == ["sts:AssumeRole"] and request[0]["resources"] == [f"arn:aws:iam::444455556666:role/ServiceQuotaAgentSpokeRole"]
+    assert request[0]["actions"] == ["sts:AssumeRole"] and request[0]["resources"] == [f"arn:aws:iam::444455556666:role/MultiAccountQuotaAgentSpokeRole"]
     assert "999999999999" in request[1]["resources"][0]
 
 
@@ -620,8 +620,8 @@ def test_spoke_allow_list_checks_the_scanner_role_too():
     ctx.state["stack_parameters"] = {"AllowedSpokeAccountIds": "444455556666", "AllowedOrganizationIds": ""}
     ctx.settings.outputs["FleetScannerFunctionName"] = "scanner-fn"
     ctx._clients["lambda"] = FakeLambda({"scanner-fn": {"Role": SCANNER_ROLE}})
-    ctx._clients["iam"] = FakeIam({AGENT_ROLE: Policy([{"resources": ["arn:aws:iam::444455556666:role/ServiceQuotaAgentSpokeRole"]}]),
-                                   SCANNER_ROLE: Policy([{"resources": ["arn:aws:iam::*:role/ServiceQuotaAgentSpokeRole"]}])})
+    ctx._clients["iam"] = FakeIam({AGENT_ROLE: Policy([{"resources": ["arn:aws:iam::444455556666:role/MultiAccountQuotaAgentSpokeRole"]}]),
+                                   SCANNER_ROLE: Policy([{"resources": ["arn:aws:iam::*:role/MultiAccountQuotaAgentSpokeRole"]}])})
     ctx.state["lambda_config"]["Role"] = AGENT_ROLE
     with pytest.raises(CheckFailed, match="scanner role: sts:AssumeRole on an unlisted account is allowed"):
         r2.spoke_allow_list_is_iam_enforced(ctx)
@@ -681,7 +681,7 @@ class OrgBackend:
 
 def org_flags(ctx):
     ctx.settings.organization_id = "o-bbbbbbbbbb"
-    ctx.settings.org_reader_role_arn = "arn:aws:iam::444455556666:role/ServiceQuotaAgentOrgReaderRole"
+    ctx.settings.org_reader_role_arn = "arn:aws:iam::444455556666:role/MultiAccountQuotaAgentOrgReaderRole"
     ctx.settings.org_external_id = "0123456789abcdef0123"
     ctx.settings.org_sync_wait_s = 0.0
 

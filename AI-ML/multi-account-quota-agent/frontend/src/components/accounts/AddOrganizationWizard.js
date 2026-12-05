@@ -34,7 +34,7 @@ import AnnouncedAlert from '../shared/AnnouncedAlert';
 import { OrganizationDetailsFields, OrganizationScopeFields } from './OrganizationFields';
 import useOrgSync, { SYNC_TIMEOUT_TEXT } from './useOrgSync';
 
-const STACK_INSTANCES_COMMAND = `aws cloudformation list-stack-instances --stack-set-name ServiceQuotaAgent-Spoke --query "length(Summaries[?Status=='CURRENT'])"`;
+const STACK_INSTANCES_COMMAND = `aws cloudformation list-stack-instances --stack-set-name MultiAccountQuotaAgent-Spoke --query "length(Summaries[?Status=='CURRENT'])"`;
 export const lostIdCommand = (orgId) =>
   `aws ssm get-parameter --with-decryption --name "<ExternalIdParameterPrefix output>${orgId}/external-id" --query Parameter.Value --output text`;
 
@@ -254,7 +254,7 @@ export default function AddOrganizationWizard({ orgId, notify, onClose, onChange
           <Command title="Deploy command" code={onboarding.deployCommand} copyText="Copy command" />
         ) : (
           <Alert type="error" statusIconAriaLabel="Error">
-            The API did not return a deploy command. Deploy spoke/service-quota-agent-org-onboarding.template.yaml in the management account with the external ID above.
+            The API did not return a deploy command. Deploy spoke/multi-account-quota-agent-org-onboarding.template.yaml in the management account with the external ID above.
           </Alert>
         )}
         {Boolean(onboarding && onboarding.readerOnlyCommand) && <Command title="Reader role only" code={onboarding.readerOnlyCommand} copyText="Copy reader-only command" />}

@@ -1,4 +1,4 @@
-# Resolved 2026-11-16 for CPython 3.12 manylinux x86_64 from ../../lambda/services/quotaIntelligenceAgent/requirements.txt
+# Resolved 2026-11-16 for CPython 3.12 manylinux x86_64 from ../../lambda/services/quotaAgent/requirements.txt
 # with strands-agents pinned to 1.48.0, the version this sample was tested with. Regenerate with:
 #   python3 -m pip install --dry-run --report r.json --platform manylinux2014_x86_64 --platform manylinux_2_28_x86_64 \
 #     --implementation cp --python-version 3.12 --only-binary=:all: --target /tmp/x -r <requirements.txt> -c <strands pin>

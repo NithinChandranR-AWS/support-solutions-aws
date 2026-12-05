@@ -7,46 +7,46 @@ import { AwsSolutionsChecks } from "cdk-nag";
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
-import { DEFAULT_STACK_NAME, addServiceQuotaAgentStacks, resolveStackName } from "../lib/service-quota-agent.stack";
+import { DEFAULT_STACK_NAME, addMultiAccountQuotaAgentStacks, resolveStackName } from "../lib/multi-account-quota-agent.stack";
 import { defaultParameters, evaluate } from "./cfn-eval";
 
 const EXTERNAL_ID = "0123456789abcdef0123456789abcdef";
 
-describe("addServiceQuotaAgentStacks", () => {
+describe("addMultiAccountQuotaAgentStacks", () => {
   let savedBundleDir: string | undefined;
   let savedFrontendDir: string | undefined;
 
   beforeAll(() => {
-    savedBundleDir = process.env.SERVICE_QUOTA_AGENT_BUNDLE_DIR;
-    savedFrontendDir = process.env.SERVICE_QUOTA_AGENT_FRONTEND_BUILD_DIR;
+    savedBundleDir = process.env.MULTI_ACCOUNT_QUOTA_AGENT_BUNDLE_DIR;
+    savedFrontendDir = process.env.MULTI_ACCOUNT_QUOTA_AGENT_FRONTEND_BUILD_DIR;
     const bundle = fs.mkdtempSync(path.join(os.tmpdir(), "qs-app-bundle-"));
     fs.writeFileSync(path.join(bundle, "lambda_handler.py"), "def handler(event, context):\n    return {}\n");
     const frontend = fs.mkdtempSync(path.join(os.tmpdir(), "qs-app-frontend-"));
     fs.writeFileSync(path.join(frontend, "index.html"), "<html></html>");
-    process.env.SERVICE_QUOTA_AGENT_BUNDLE_DIR = bundle;
-    process.env.SERVICE_QUOTA_AGENT_FRONTEND_BUILD_DIR = frontend;
+    process.env.MULTI_ACCOUNT_QUOTA_AGENT_BUNDLE_DIR = bundle;
+    process.env.MULTI_ACCOUNT_QUOTA_AGENT_FRONTEND_BUILD_DIR = frontend;
   });
 
   afterAll(() => {
-    if (savedBundleDir === undefined) delete process.env.SERVICE_QUOTA_AGENT_BUNDLE_DIR;
-    else process.env.SERVICE_QUOTA_AGENT_BUNDLE_DIR = savedBundleDir;
-    if (savedFrontendDir === undefined) delete process.env.SERVICE_QUOTA_AGENT_FRONTEND_BUILD_DIR;
-    else process.env.SERVICE_QUOTA_AGENT_FRONTEND_BUILD_DIR = savedFrontendDir;
+    if (savedBundleDir === undefined) delete process.env.MULTI_ACCOUNT_QUOTA_AGENT_BUNDLE_DIR;
+    else process.env.MULTI_ACCOUNT_QUOTA_AGENT_BUNDLE_DIR = savedBundleDir;
+    if (savedFrontendDir === undefined) delete process.env.MULTI_ACCOUNT_QUOTA_AGENT_FRONTEND_BUILD_DIR;
+    else process.env.MULTI_ACCOUNT_QUOTA_AGENT_FRONTEND_BUILD_DIR = savedFrontendDir;
   });
 
   const appWith = (context: Record<string, unknown>) => new App({ context });
 
   describe("stack name", () => {
-    test("defaults to service-quota-agent", () => {
-      expect(DEFAULT_STACK_NAME).toBe("service-quota-agent");
-      expect(resolveStackName(appWith({}))).toBe("service-quota-agent");
+    test("defaults to multi-account-quota-agent", () => {
+      expect(DEFAULT_STACK_NAME).toBe("multi-account-quota-agent");
+      expect(resolveStackName(appWith({}))).toBe("multi-account-quota-agent");
     });
 
     test("comes from the stackName context", () => {
-      expect(resolveStackName(appWith({ stackName: "service-quota-agent-demo" }))).toBe("service-quota-agent-demo");
+      expect(resolveStackName(appWith({ stackName: "multi-account-quota-agent-demo" }))).toBe("multi-account-quota-agent-demo");
     });
 
-    test.each(["Quota", "1quota", "q", "service_quota_agent", "service quota agent", `a${"b".repeat(31)}`, ""])("rejects %j", (name) => {
+    test.each(["Quota", "1quota", "q", "multi_account_quota_agent", "multi account quota agent", `a${"b".repeat(31)}`, ""])("rejects %j", (name) => {
       expect(() => resolveStackName(appWith({ stackName: name }))).toThrow(/must be 2-31 characters/);
     });
 
@@ -56,36 +56,36 @@ describe("addServiceQuotaAgentStacks", () => {
 
     test("deploys one stack with that name", () => {
       const app = appWith({ stackName: "qs-two" });
-      addServiceQuotaAgentStacks(app);
+      addMultiAccountQuotaAgentStacks(app);
       const stacks = app.synth().stacks;
       expect(stacks.map((stack) => stack.stackName)).toEqual(["qs-two"]);
     });
   });
 
   describe("tags", () => {
-    test("tags every taggable resource with Project=ServiceQuotaAgent and auto-delete=never", () => {
+    test("tags every taggable resource with Project=MultiAccountQuotaAgent and auto-delete=never", () => {
       const app = appWith({});
-      addServiceQuotaAgentStacks(app);
-      const template = Template.fromJSON(app.synth().getStackByName("service-quota-agent").template);
+      addMultiAccountQuotaAgentStacks(app);
+      const template = Template.fromJSON(app.synth().getStackByName("multi-account-quota-agent").template);
       template.hasResourceProperties("AWS::DynamoDB::Table", {
         Tags: Match.arrayWith([
           { Key: "auto-delete", Value: "never" },
-          { Key: "Project", Value: "ServiceQuotaAgent" },
+          { Key: "Project", Value: "MultiAccountQuotaAgent" },
         ]),
       });
-      template.hasResourceProperties("AWS::Lambda::Function", { Tags: Match.arrayWith([{ Key: "Project", Value: "ServiceQuotaAgent" }]) });
+      template.hasResourceProperties("AWS::Lambda::Function", { Tags: Match.arrayWith([{ Key: "Project", Value: "MultiAccountQuotaAgent" }]) });
     });
 
     // The auto-delete provider of the CDK declares its role and function without a tag manager.
     test("every Lambda function and IAM role, including the custom resource provider ones, carries both tags", () => {
       const app = appWith({});
-      addServiceQuotaAgentStacks(app);
-      const template = Template.fromJSON(app.synth().getStackByName("service-quota-agent").template);
+      addMultiAccountQuotaAgentStacks(app);
+      const template = Template.fromJSON(app.synth().getStackByName("multi-account-quota-agent").template);
       const resources = [...Object.entries(template.findResources("AWS::Lambda::Function")), ...Object.entries(template.findResources("AWS::IAM::Role"))];
       expect(resources.length).toBeGreaterThanOrEqual(9);
       for (const [id, resource] of resources) {
         const tags = Object.fromEntries((resource.Properties.Tags as Array<{ Key: string; Value: string }> | undefined ?? []).map((tag) => [tag.Key, tag.Value]));
-        expect({ id, tags }).toEqual({ id, tags: expect.objectContaining({ Project: "ServiceQuotaAgent", "auto-delete": "never" }) });
+        expect({ id, tags }).toEqual({ id, tags: expect.objectContaining({ Project: "MultiAccountQuotaAgent", "auto-delete": "never" }) });
       }
       expect(Object.keys(template.findResources("AWS::Lambda::Function")).some((id) => id.startsWith("CustomS3AutoDeleteObjects"))).toBe(true);
     });
@@ -93,11 +93,11 @@ describe("addServiceQuotaAgentStacks", () => {
     // The budget L1 takes its tags as a property; the dashboard resource type has no tag property at all.
     test("the budget carries both tags; the dashboard cannot, and docs/OPERATIONS.md says so", () => {
       const app = appWith({});
-      addServiceQuotaAgentStacks(app);
-      const template = Template.fromJSON(app.synth().getStackByName("service-quota-agent").template);
+      addMultiAccountQuotaAgentStacks(app);
+      const template = Template.fromJSON(app.synth().getStackByName("multi-account-quota-agent").template);
       template.hasResourceProperties("AWS::Budgets::Budget", {
         ResourceTags: [
-          { Key: "Project", Value: "ServiceQuotaAgent" },
+          { Key: "Project", Value: "MultiAccountQuotaAgent" },
           { Key: "auto-delete", Value: "never" },
         ],
       });
@@ -111,12 +111,12 @@ describe("addServiceQuotaAgentStacks", () => {
   describe("spoke demo", () => {
     test("is not deployed unless deploySpokeDemo is true", () => {
       const app = appWith({});
-      addServiceQuotaAgentStacks(app);
+      addMultiAccountQuotaAgentStacks(app);
       expect(app.synth().stacks).toHaveLength(1);
     });
 
     test("requires the external id the account will be registered with", () => {
-      expect(() => addServiceQuotaAgentStacks(appWith({ deploySpokeDemo: "true" }))).toThrow(/spokeExternalId/);
+      expect(() => addMultiAccountQuotaAgentStacks(appWith({ deploySpokeDemo: "true" }))).toThrow(/spokeExternalId/);
     });
 
     test.each([
@@ -124,12 +124,12 @@ describe("addServiceQuotaAgentStacks", () => {
       ["with a space", "has space in it 123456"],
       ["longer than 1224 characters", "x".repeat(1225)],
     ])("refuses an external id the spoke template would reject (%s)", (_label, value) => {
-      expect(() => addServiceQuotaAgentStacks(appWith({ deploySpokeDemo: "true", spokeExternalId: value }))).toThrow(/16 to 1224/);
+      expect(() => addMultiAccountQuotaAgentStacks(appWith({ deploySpokeDemo: "true", spokeExternalId: value }))).toThrow(/16 to 1224/);
     });
 
     test("deploys the spoke template as <stack>-spoke-demo, trusting the hub roles with the given external id", () => {
       const app = appWith({ stackName: "qs-proof", deploySpokeDemo: "true", spokeExternalId: EXTERNAL_ID });
-      addServiceQuotaAgentStacks(app);
+      addMultiAccountQuotaAgentStacks(app);
       const assembly = app.synth();
       expect(assembly.stacks.map((stack) => stack.stackName).sort()).toEqual(["qs-proof", "qs-proof-spoke-demo"]);
 
@@ -144,7 +144,7 @@ describe("addServiceQuotaAgentStacks", () => {
       expect(taggingSwitch["Fn::If"][0]).toBe("TrustByPrincipalArn");
       const trust = assumeSwitch["Fn::If"][2];
       const tagging = taggingSwitch["Fn::If"][2];
-      expect(role.Properties.RoleName).toBe("ServiceQuotaAgentSpokeRole");
+      expect(role.Properties.RoleName).toBe("MultiAccountQuotaAgentSpokeRole");
       expect(trust.Action).toBe("sts:AssumeRole");
       // sts:ExternalId is only evaluated for AssumeRole: behind that condition, session tags would be denied.
       expect(tagging.Action).toBe("sts:TagSession");
@@ -164,8 +164,8 @@ describe("addServiceQuotaAgentStacks", () => {
 
     test("the demo template is deployable: no cross-stack import in a condition", () => {
       const app = appWith({ deploySpokeDemo: "true", spokeExternalId: EXTERNAL_ID });
-      addServiceQuotaAgentStacks(app);
-      const template = app.synth().getStackByName("service-quota-agent-spoke-demo").template;
+      addMultiAccountQuotaAgentStacks(app);
+      const template = app.synth().getStackByName("multi-account-quota-agent-spoke-demo").template;
       expect(JSON.stringify(template.Conditions)).not.toContain("Fn::ImportValue");
       expect(template.Metadata["cfn-lint"]).toEqual({ config: { ignore_checks: ["W4001", "W8003"] } });
     });
@@ -173,7 +173,7 @@ describe("addServiceQuotaAgentStacks", () => {
     test("both stacks pass the cdk-nag AWS Solutions checks that bin/app.ts applies", () => {
       const app = appWith({ stackName: "qs-nag", deploySpokeDemo: "true", spokeExternalId: EXTERNAL_ID });
       Aspects.of(app).add(new AwsSolutionsChecks());
-      addServiceQuotaAgentStacks(app);
+      addMultiAccountQuotaAgentStacks(app);
       const assembly = app.synth();
       const errors = ["qs-nag", "qs-nag-spoke-demo"].flatMap((name) =>
         assembly
@@ -189,8 +189,8 @@ describe("addServiceQuotaAgentStacks", () => {
     // commit resolved with the default parameter values (the cross-stack imports of the demo are shown as markers).
     test("the synthesized spoke-demo role policy is unchanged: trust and permission documents equal the fixture after resolving the defaults", () => {
       const app = appWith({ deploySpokeDemo: "true", spokeExternalId: EXTERNAL_ID });
-      addServiceQuotaAgentStacks(app);
-      const template = app.synth().getStackByName("service-quota-agent-spoke-demo").template;
+      addMultiAccountQuotaAgentStacks(app);
+      const template = app.synth().getStackByName("multi-account-quota-agent-spoke-demo").template;
       const [role] = Object.values(template.Resources as Record<string, { Type: string; Properties: Record<string, unknown> }>).filter((resource) => resource.Type === "AWS::IAM::Role");
       const resolved = evaluate(
         { trust: role.Properties.AssumeRolePolicyDocument, policies: role.Properties.Policies },
@@ -212,8 +212,8 @@ describe("addServiceQuotaAgentStacks", () => {
 
     test("the demo role keeps the template's read-only default: increase requests stay off", () => {
       const app = appWith({ deploySpokeDemo: "true", spokeExternalId: EXTERNAL_ID });
-      addServiceQuotaAgentStacks(app);
-      const template = app.synth().getStackByName("service-quota-agent-spoke-demo").template;
+      addMultiAccountQuotaAgentStacks(app);
+      const template = app.synth().getStackByName("multi-account-quota-agent-spoke-demo").template;
       expect(template.Parameters.AllowIncreaseRequests.Default).toBe("false");
       expect(template.Conditions.IncreaseAllowed).toEqual({ "Fn::Equals": [{ Ref: "AllowIncreaseRequests" }, "true"] });
     });

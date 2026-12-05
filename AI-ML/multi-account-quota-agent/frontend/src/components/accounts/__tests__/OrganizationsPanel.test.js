@@ -338,7 +338,7 @@ describe('OrganizationsPanel edit and remove', () => {
     expect(body).toMatchObject({
       alias: 'Acme Group',
       discovery_account_id: '111122223333',
-      discovery_role_arn: 'arn:aws:iam::111122223333:role/ServiceQuotaAgentOrgReaderRole',
+      discovery_role_arn: 'arn:aws:iam::111122223333:role/MultiAccountQuotaAgentOrgReaderRole',
       discovery_account_kind: 'management',
       include_ou_ids: [OU_PROD],
       exclude_ou_ids: [],

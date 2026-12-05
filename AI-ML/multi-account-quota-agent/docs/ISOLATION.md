@@ -35,7 +35,7 @@ refresh token ends a session. Create people with `admin-create-user` or your ide
   metrics, a few EC2 and load balancer describes, and CloudTrail lookups in that account. A user allowed to use
   an account can ask the agent about anything those permissions reveal.
 - **Organization-wide trust is broader than a list of ids.** With `AllowedOrganizationIds` set, the hub roles may assume
-  the role name `ServiceQuotaAgentSpokeRole` in any account, because an organization id cannot be written into an IAM
+  the role name `MultiAccountQuotaAgentSpokeRole` in any account, because an organization id cannot be written into an IAM
   resource ARN. Multi-Account Quota Agent enforces `AllowedOrganizationIds` and `AllowedSpokeAccountIds` itself, at read time, and fails closed,
   but IAM does not. The trust policy of each spoke role is the boundary.
 - **A delegated administrator is broad.** The account whose reader role you register can list every account, name and

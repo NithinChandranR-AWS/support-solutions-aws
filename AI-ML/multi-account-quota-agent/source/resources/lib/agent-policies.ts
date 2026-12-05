@@ -5,7 +5,7 @@ import { Aws, aws_dynamodb as dynamodb, aws_iam as iam, CfnCondition, Fn, Token 
 import { NagSuppressions } from "cdk-nag";
 import { Construct } from "constructs";
 
-export const SPOKE_ROLE_NAME = "ServiceQuotaAgentSpokeRole";
+export const SPOKE_ROLE_NAME = "MultiAccountQuotaAgentSpokeRole";
 
 /** Statements shared by every role that works with the Multi-Account Quota Agent tables, accounts and models. */
 

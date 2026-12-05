@@ -39,11 +39,11 @@ const REGISTERED = {
   created: true,
   externalId: 'ext-0123456789abcdef',
   onboarding: {
-    templateFile: 'spoke/service-quota-agent-org-onboarding.template.yaml',
-    templateUrl: 'https://example.com/spoke/service-quota-agent-org-onboarding.template.yaml',
-    deployCommand: "aws cloudformation deploy --stack-name service-quota-agent-org-onboarding --template-file spoke/service-quota-agent-org-onboarding.template.yaml",
-    readerOnlyCommand: 'aws cloudformation deploy --stack-name service-quota-agent-org-reader --parameter-overrides CreateSpokeStackSet=false',
-    managementAccountSpokeCommand: 'aws cloudformation deploy --stack-name service-quota-agent-spoke --template-file spoke/service-quota-agent-spoke.template.yaml',
+    templateFile: 'spoke/multi-account-quota-agent-org-onboarding.template.yaml',
+    templateUrl: 'https://example.com/spoke/multi-account-quota-agent-org-onboarding.template.yaml',
+    deployCommand: "aws cloudformation deploy --stack-name multi-account-quota-agent-org-onboarding --template-file spoke/multi-account-quota-agent-org-onboarding.template.yaml",
+    readerOnlyCommand: 'aws cloudformation deploy --stack-name multi-account-quota-agent-org-reader --parameter-overrides CreateSpokeStackSet=false',
+    managementAccountSpokeCommand: 'aws cloudformation deploy --stack-name multi-account-quota-agent-spoke --template-file spoke/multi-account-quota-agent-spoke.template.yaml',
   },
   verify: { ok: false, message: 'The organization reader role could not be assumed. Check that the onboarding stack is deployed and that the external id matches.' },
   syncRecommended: false,
@@ -315,7 +315,7 @@ describe('AddOrganizationWizard', () => {
     expect(container.textContent).toContain(
       'Found 12 accounts in 5 organizational units. At 12 accounts and 1 Region, a full scan of the default services would read about 14,400 metric series (Assumed; docs/COST_ESTIMATE.md, section 10). To limit the cost, create workloads for the accounts you care about, then turn the scan of All accounts off.'
     );
-    expect(container.textContent).toContain("aws cloudformation list-stack-instances --stack-set-name ServiceQuotaAgent-Spoke --query \"length(Summaries[?Status=='CURRENT'])\"");
+    expect(container.textContent).toContain("aws cloudformation list-stack-instances --stack-set-name MultiAccountQuotaAgent-Spoke --query \"length(Summaries[?Status=='CURRENT'])\"");
     expect(container.textContent).toContain('--call-as DELEGATED_ADMIN');
     expect(container.textContent).toContain('A manual sync ignores the back-off of members that failed before.');
     expect(button(wrapper, 'Import 12 accounts')).toBeDefined();

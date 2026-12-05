@@ -7,7 +7,7 @@ import { createHash } from "crypto";
 import * as fs from "fs";
 import * as path from "path";
 
-export const AGENT_SOURCE_DIR = path.join(__dirname, "../../lambda/services/quotaIntelligenceAgent");
+export const AGENT_SOURCE_DIR = path.join(__dirname, "../../lambda/services/quotaAgent");
 const BUNDLING_DIR = path.join(__dirname, "../bundling");
 const CONSTRAINTS_FILE = path.join(BUNDLING_DIR, "constraints.txt");
 const SRC_ALIAS_FILE = path.join(BUNDLING_DIR, "src-alias", "__init__.py");
@@ -39,7 +39,7 @@ export class LocalPythonBundling implements ILocalBundling {
   constructor(
     private readonly sourceDir: string = AGENT_SOURCE_DIR,
     private readonly run: CommandRunner = runWithSpawn,
-    private readonly python: string = process.env.SERVICE_QUOTA_AGENT_PYTHON ?? "python3"
+    private readonly python: string = process.env.MULTI_ACCOUNT_QUOTA_AGENT_PYTHON ?? "python3"
   ) {}
 
   tryBundle(outputDir: string): boolean {
@@ -121,10 +121,10 @@ function bundleHash(sourceDir: string): string {
 /**
  * Lambda code for the agent, the audit exporter and the fleet scanner (the three differ only by handler).
  *
- * SERVICE_QUOTA_AGENT_BUNDLE_DIR points at a pre-built directory and skips bundling (used by tests and CI).
+ * MULTI_ACCOUNT_QUOTA_AGENT_BUNDLE_DIR points at a pre-built directory and skips bundling (used by tests and CI).
  */
 export function agentCode(): lambda.Code {
-  const prebuiltDir = process.env.SERVICE_QUOTA_AGENT_BUNDLE_DIR;
+  const prebuiltDir = process.env.MULTI_ACCOUNT_QUOTA_AGENT_BUNDLE_DIR;
   if (prebuiltDir) {
     return lambda.Code.fromAsset(prebuiltDir);
   }

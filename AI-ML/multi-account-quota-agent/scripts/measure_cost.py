@@ -4,7 +4,7 @@
 
 """Measure what a window of Multi-Account Quota Agent questions cost, from CloudWatch.
 
-The method is the one used on 2026-10-08 (see docs/COST.md):
+The method is the one of docs/COST_ESTIMATE.md, section 13:
 
 1. Read the Bedrock token counters (``AWS/Bedrock``, dimension ``ModelId``) for
    the window, per minute, so a quiet window can be attributed to the questions
@@ -435,7 +435,7 @@ def scans_per_month(schedule: str) -> int:
 
 
 def render_fixed(pricing: Dict[str, Any]) -> str:
-    """The fixed-cost table as text; docs/COST.md carries the same lines."""
+    """The fixed-cost table as text; docs/COST_ESTIMATE.md carries the same lines."""
     rows = [f"{'Item':<84} {'Qty':>9} {'Unit USD':>12} {'Monthly USD':>12}  Kind"]
     for item in fixed_items(pricing):
         rows.append(f"{item['item'][:84]:<84} {item['quantity']:>9,g} {item['unit_price_usd']:>12.7g} "

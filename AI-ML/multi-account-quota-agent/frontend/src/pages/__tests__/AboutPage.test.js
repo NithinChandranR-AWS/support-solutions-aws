@@ -117,8 +117,8 @@ describe('AboutPage customer questions', () => {
     expect(text).toContain('daily request cap and a daily token cap');
     expect(text).toContain('when the model has a price');
     expect(text).toContain('Chat says that the price is not set');
-    expect(text).toContain('docs/COST.md');
-    // The figures are kept in docs/COST.md; none is printed here.
+    expect(text).toContain('docs/COST_ESTIMATE.md');
+    // The figures are kept in docs/COST_ESTIMATE.md; none is printed here.
     expect(text).not.toMatch(/\d/);
     expect(text).not.toMatch(/\$|USD|dollar|cent\b|cents\b|percent|%/i);
   });
@@ -152,7 +152,7 @@ describe('AboutPage customer questions', () => {
   test('the three documents the answers rely on are named: MULTI_ACCOUNT, COST and AUDIT', async () => {
     const text = textOf(await render());
 
-    for (const document of ['docs/MULTI_ACCOUNT.md', 'docs/COST.md', 'docs/AUDIT.md']) expect(text).toContain(document);
+    for (const document of ['docs/MULTI_ACCOUNT.md', 'docs/COST_ESTIMATE.md', 'docs/AUDIT.md']) expect(text).toContain(document);
   });
 
   test('the known limitation is stated with its exact sentence and the document that holds the commands', async () => {

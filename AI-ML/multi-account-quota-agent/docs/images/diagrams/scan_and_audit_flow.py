@@ -124,7 +124,8 @@ with Diagram("", filename=os.path.join(OUT, NAME), show=False, direction="LR", g
         text(nid, s, x + 66, y, anchor="l")
 
     # ---- boundaries -------------------------------------------------------------------------------------------
-    box("spoke", 520, 20, 1400, 262, "Spoke accounts (monitored)", GRAY, "#6b778710", "#3d4654")
+    # The box reaches to 1470 so that the role label beside the icon stays inside it; the key starts at 1620.
+    box("spoke", 520, 20, 1470, 262, "Spoke accounts (monitored)", GRAY, "#6b778710", "#3d4654")
     box("hub", 30, 290, 2270, 1510, "Hub account (one Region)", ORANGE, "#ed711010", ORANGE_D, pw="3.5")
 
     # ---- nodes ------------------------------------------------------------------------------------------------
@@ -135,7 +136,7 @@ with Diagram("", filename=os.path.join(OUT, NAME), show=False, direction="LR", g
     text("sc_t", "union of all workload\nscopes, rotating start,\ntime budget, records\nskipped targets", 735, 585, anchor="l")
 
     ic(IAMRole, "role", 860, 158)
-    right("role_t", "ServiceQuotaAgentSpokeRole\nread-only, one per\nmonitored account", 860, 158)
+    right("role_t", "MultiAccountQuotaAgentSpokeRole\nread-only, one per\nmonitored account", 860, 158)
 
     ic(Eventbridge, "eb", 250, 560)
     below("eb_t", "EventBridge\nschedule", 250, 560)

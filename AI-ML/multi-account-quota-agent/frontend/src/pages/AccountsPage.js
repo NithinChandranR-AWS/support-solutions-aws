@@ -41,7 +41,7 @@ function AccountStatus({ account }) {
 }
 
 export const ROLE_EXPLANATION =
-  'In each account you add, a read-only IAM role named ServiceQuotaAgentSpokeRole lets this deployment read Service Quotas and CloudWatch usage. ' +
+  'In each account you add, a read-only IAM role named MultiAccountQuotaAgentSpokeRole lets this deployment read Service Quotas and CloudWatch usage. ' +
   'Reading CloudTrail events and running CloudWatch Logs Insights queries are optional parts of the role; they are off by default for accounts that an organization rolls out. ' +
   'The role trusts only this deployment\'s agent role and its scheduled scan role, requires a one-time external ID, and names the person who asked in the session, so CloudTrail in that account shows who used it.';
 

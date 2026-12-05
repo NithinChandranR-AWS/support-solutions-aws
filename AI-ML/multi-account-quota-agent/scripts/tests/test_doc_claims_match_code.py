@@ -5,20 +5,16 @@
 
 The checks do not depend on the layout of a document: each reads a fact from the source (a constant, an action list, an alarm id, an output
 name, a heading) and looks for it in the document, or looks at every sentence of a document that mentions a subject and compares the
-numbers in it. They run on the development tree and on a published tree (``QS_REPO_ROOT``); the two files that only a published tree
-holds, the README and docs/ARCHITECTURE.md, are judged only where they exist.
+numbers in it. ``QS_REPO_ROOT`` points them at a copy of the repository other than the one that holds this file.
 """
 
-import json
 import re
 import subprocess  # nosec B404 - fixed argument lists, no shell
 import sys
 from pathlib import Path
 from typing import Dict, List, Set
 
-import pytest
-
-from docs_support import (LIB, ROOT, SRC, declared_parameters, generated_file, module_constants, published_documents, read, require_file, section,
+from docs_support import (LIB, ROOT, SRC, declared_parameters, module_constants, published_documents, read, require_file, section,
                           table_rows)
 
 NUMBER_WORDS = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 12: "twelve", 24: "twenty-four"}
@@ -40,14 +36,9 @@ def squeeze_lines(text: str) -> str:
     return re.sub(r"[ \t]*\n(?!\n|\|)[ \t]*", " ", text)
 
 
-def generated_documents() -> Dict[str, str]:
-    """The README and the reference architecture where the tree has them (a published tree), else nothing."""
-    found = {}
-    for relative in ("README.md", "docs/ARCHITECTURE.md"):
-        text = generated_file(relative)
-        if text is not None:
-            found[relative] = text
-    return found
+def overview_documents() -> Dict[str, str]:
+    """The README and the reference architecture, the two documents that repeat the claims of the guides."""
+    return {relative: require_file(relative) for relative in ("README.md", "docs/ARCHITECTURE.md")}
 
 
 # --- the request body cap ----------------------------------------------------------------------------------------------------------------
@@ -57,7 +48,7 @@ def test_the_request_body_cap_in_the_documents_is_the_cap_of_the_code():
     cap = module_constants("bodylimits.py", "api/http.py")["MAX_REQUEST_BODY_BYTES"]
     kib = cap // 1024
     assert f"{kib} KiB" in source("docs/OPERATIONS.md") and f"{cap:,}" in source("docs/OPERATIONS.md")
-    documents = {"docs/OPERATIONS.md": read("docs/OPERATIONS.md"), "docs/SECURITY_SCOPE.md": read("docs/SECURITY_SCOPE.md"), **generated_documents()}
+    documents = {"docs/OPERATIONS.md": read("docs/OPERATIONS.md"), "docs/SECURITY_SCOPE.md": read("docs/SECURITY_SCOPE.md"), **overview_documents()}
     for name, text in documents.items():
         assert "413" in text or "KiB" in text, name
         for sentence in sentences(text):
@@ -98,7 +89,7 @@ def test_the_chat_turn_budget_and_the_default_model_in_the_model_guide_are_those
 
 
 def test_the_scan_budget_and_the_metric_window_in_the_services_guide_are_those_of_the_code():
-    scanner = source("source/lambda/services/quotaIntelligenceAgent/src/tools/live_quota_scanner.py")
+    scanner = source("source/lambda/services/quotaAgent/src/tools/live_quota_scanner.py")
     budget = int(float(re.search(r"^DEFAULT_SCAN_BUDGET_SECONDS\s*=\s*([\d.]+)", scanner, re.M).group(1)))
     hours = int(re.search(r"history_hours: int = (\d+)", scanner).group(1))
     period = int(re.search(r"period: int = (\d+)", scanner).group(1))
@@ -106,7 +97,7 @@ def test_the_scan_budget_and_the_metric_window_in_the_services_guide_are_those_o
     assert f"{budget}-second budget" in text, f"docs/SERVICES.md must give the interactive scan budget of the code, {budget} seconds"
     assert f"last {NUMBER_WORDS[hours]} hours" in text, f"the interactive read covers the last {hours} hours"
     assert ("hourly resolution" if period == 3600 else f"{period}-second") in text
-    detect = source("source/lambda/services/quotaIntelligenceAgent/src/fleet/detect.py")
+    detect = source("source/lambda/services/quotaAgent/src/fleet/detect.py")
     fleet_hours = int(re.search(r"METRIC_WINDOW = timedelta\(hours=(\d+)\)", detect).group(1))
     fleet_period = int(re.search(r"METRIC_PERIOD_SECONDS = (\d+)", detect).group(1))
     assert f"{NUMBER_WORDS[fleet_hours]} hours at five-minute resolution" in text and fleet_period == 300
@@ -148,7 +139,7 @@ def test_every_alarm_of_the_stack_is_named_in_the_operations_guide():
 
 def test_the_audit_guide_mentions_the_tamper_alarm():
     audit = read("docs/AUDIT.md")
-    assert "AuditTamperSuspectedAlarm" in audit and "AuditTamperSuspected" in source("source/lambda/services/quotaIntelligenceAgent/src/audit/exporter.py")
+    assert "AuditTamperSuspectedAlarm" in audit and "AuditTamperSuspected" in source("source/lambda/services/quotaAgent/src/audit/exporter.py")
     assert not re.search(r"correlation id joins[^.]*access log entry", squeeze(audit)), "the access log of API Gateway does not carry the correlation id"
 
 
@@ -273,7 +264,7 @@ def test_the_lambda_concurrency_prerequisite_is_one_hundred_unreserved_plus_the_
     reserved = int(parameters["AgentReservedConcurrency"]["default"])
     scanner = 1
     needed = 100 + reserved + scanner
-    texts = {"docs/OPERATIONS.md": read("docs/OPERATIONS.md"), "docs/IMPLEMENTATION_GUIDE.md": read("docs/IMPLEMENTATION_GUIDE.md"), **generated_documents()}
+    texts = {"docs/OPERATIONS.md": read("docs/OPERATIONS.md"), "docs/IMPLEMENTATION_GUIDE.md": read("docs/IMPLEMENTATION_GUIDE.md"), **overview_documents()}
     texts["AgentReservedConcurrency (stack parameter)"] = parameters["AgentReservedConcurrency"]["description"]
     for name, text in texts.items():
         for sentence in sentences(text):
@@ -335,11 +326,11 @@ def test_the_cleanup_lists_what_the_destroy_leaves_behind():
         retained += len(re.findall(r"RemovalPolicy\.RETAIN", path.read_text(encoding="utf-8")))
     assert retained >= 3, "the audit table, the archive bucket and the archive key are retained; the stack no longer says so"
     documents = {"docs/IMPLEMENTATION_GUIDE.md": section(read("docs/IMPLEMENTATION_GUIDE.md"), "10. Clean up") or "", **{
-        name: section(text, "Clean up") or "" for name, text in generated_documents().items() if name == "README.md"}}
+        name: section(text, "Clean up") or "" for name, text in overview_documents().items() if name == "README.md"}}
     assert documents["docs/IMPLEMENTATION_GUIDE.md"], "docs/IMPLEMENTATION_GUIDE.md has no section '10. Clean up'"
     for name, text in documents.items():
         squeezed = squeeze(text)
-        for needed in ("audit table", "archive bucket", "schedule-key-deletion", "/service-quota-agent/<stack>/accounts/", "spoke-demo"):
+        for needed in ("audit table", "archive bucket", "schedule-key-deletion", "/multi-account-quota-agent/<stack>/accounts/", "spoke-demo"):
             assert needed in squeezed, f"the clean-up of {name} does not mention '{needed}'"
 
 
@@ -363,19 +354,17 @@ def test_the_external_id_is_described_as_readable_from_describe_stack_set_and_no
 
 
 def test_the_documents_say_the_ou_tree_is_walked_when_list_accounts_carries_no_paths():
-    for name, text in {**{"docs/ORGANIZATIONS.md": read("docs/ORGANIZATIONS.md")}, **generated_documents()}.items():
+    for name, text in {**{"docs/ORGANIZATIONS.md": read("docs/ORGANIZATIONS.md")}, **overview_documents()}.items():
         if "OU paths" in text or "Paths" in text:
             assert "tree" in text and "walk" in text, f"{name} mentions OU paths without the tree walk"
-    architecture = generated_documents().get("docs/ARCHITECTURE.md")
-    if architecture is not None:
-        assert not re.search(r"R-->>O: accounts, OU paths, state", architecture)
+    assert not re.search(r"R-->>O: accounts, OU paths, state", require_file("docs/ARCHITECTURE.md"))
 
 
 # --- the first screens and the history of the build ------------------------------------------------------------------------------------
 
 
 def test_the_readme_does_not_say_that_registering_an_organization_starts_an_import():
-    for name, text in generated_documents().items():
+    for name, text in overview_documents().items():
         assert "Registering an organization starts" not in text, name
         assert "imports nothing" in text, f"{name}: step 6 of 'How it works' must say that registering imports nothing"
     for name in ("docs/ORGANIZATIONS.md", "docs/IMPLEMENTATION_GUIDE.md"):
@@ -390,18 +379,3 @@ def test_no_document_tells_the_history_of_the_build_or_points_to_a_table_that_is
             text = re.sub(r"^## \[\d[^\n]*\n", "", text, flags=re.M)
         hit = banned.search(text)
         assert hit is None, f"{path.relative_to(ROOT)} contains '{hit.group(0)}'"
-
-
-def test_the_static_analysis_sentence_of_the_readme_names_the_tree_the_scans_describe():
-    """The scan document names the version of this tree, and no document says that the scanners were not run again for that version."""
-    readme = generated_file("README.md")
-    if readme is None:
-        pytest.skip("the README is not in the development tree; this check runs on a published tree")
-    if "SECURITY_SCAN_JUSTIFICATION.md" not in readme:
-        return
-    justification = require_file("docs/SECURITY_SCAN_JUSTIFICATION.md")
-    version = json.loads(read("package.json"))["version"]
-    assert version in justification, f"docs/SECURITY_SCAN_JUSTIFICATION.md does not name version {version}, the version of this tree"
-    stale = re.compile(rf"\bnot\s+(?:been\s+)?(?:re-?run|run\s+again)\s+(?:for|on)\s+(?:the\s+tree\s+of\s+)?(?:version\s+)?{re.escape(version)}", re.I)
-    for name, text in (("README.md", readme), ("docs/SECURITY_SCAN_JUSTIFICATION.md", justification)):
-        assert not stale.search(text), f"{name} says that the scanners were not run again for {version}"

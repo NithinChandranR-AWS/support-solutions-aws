@@ -215,7 +215,7 @@ describe('organizations', () => {
         organization: { org_id: ORG, alias: 'Acme' },
         created: true,
         external_id: 'ext-abcdef0123456789',
-        onboarding: { template_file: 'spoke/service-quota-agent-org-onboarding.template.yaml', deploy_command: 'aws cloudformation deploy ...' },
+        onboarding: { template_file: 'spoke/multi-account-quota-agent-org-onboarding.template.yaml', deploy_command: 'aws cloudformation deploy ...' },
         verify: { ok: false, error: 'The organization reader role could not be assumed.' },
         sync_recommended: true,
       })
@@ -226,7 +226,7 @@ describe('organizations', () => {
 
     expect(lastCall()).toEqual({ path: `/organizations/${ORG}`, method: 'PUT', body });
     expect(result).toMatchObject({ created: true, externalId: 'ext-abcdef0123456789', syncRecommended: true, verify: { ok: false } });
-    expect(result.onboarding).toMatchObject({ templateFile: 'spoke/service-quota-agent-org-onboarding.template.yaml', deployCommand: 'aws cloudformation deploy ...' });
+    expect(result.onboarding).toMatchObject({ templateFile: 'spoke/multi-account-quota-agent-org-onboarding.template.yaml', deployCommand: 'aws cloudformation deploy ...' });
   });
 
   test('removeOrganization sends the members mode and resolves the counts', async () => {

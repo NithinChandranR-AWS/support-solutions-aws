@@ -6,7 +6,7 @@ You can give Multi-Account Quota Agent an AWS Organizations id (`o-abcde12345`) 
 
 - **What you give Multi-Account Quota Agent.** An organization id, the account that can list the organization (the management account or a delegated administrator), and the OUs to include. Account ids keep working exactly as before; you can use both.
 - **How you give it.** Put the organization id in the stack parameter `AllowedOrganizationIds` (it enables organization onboarding and is its allow-list), then register the organization in the console (**Accounts**, tab **Organizations**) or with `PUT /organizations/{org_id}`. Registering an organization in the console or the API after `AllowedOrganizationIds` allow-lists it is how you give an organization id when you configure the solution.
-- **What still needs a role in every account.** No AWS API reads Service Quotas across an organization, so every member account still needs the read-only spoke role. The onboarding template (`spoke/service-quota-agent-org-onboarding.template.yaml`) creates that role in all accounts of the OUs you choose with one service-managed StackSet.
+- **What still needs a role in every account.** No AWS API reads Service Quotas across an organization, so every member account still needs the read-only spoke role. The onboarding template (`spoke/multi-account-quota-agent-org-onboarding.template.yaml`) creates that role in all accounts of the OUs you choose with one service-managed StackSet.
 - **What you do not get.** Multi-Account Quota Agent does not change your organization, does not create accounts and does not deploy anything by itself. You deploy the onboarding stack once, in the management account or in a delegated administrator for CloudFormation StackSets.
 
 The steps in order:
@@ -27,7 +27,7 @@ The steps in order:
 | Individual account ids | no organization involved | You have a handful of accounts ([MULTI_ACCOUNT.md](MULTI_ACCOUNT.md)). |
 | Management account | the management account (`DeployedIn=ManagementAccount`) | You own the management account, or its owner deploys one stack for you. |
 | Delegated administrator for CloudFormation StackSets | that delegated administrator account (`DeployedIn=DelegatedAdmin`) | The organization already has a delegated administrator for StackSets and you do not want to use the management account. |
-| Resource-based delegation policy | a member account that the management account lets read the organization | You have no delegated administrator. Listed as a supported pattern only after the live check passed (see [Known limitation](#known-limitation)). |
+| Resource-based delegation policy | a member account that the management account lets read the organization | You have no delegated administrator. Listed as a supported pattern only once that path has been checked on AWS, and it has not been (see [Known limitation](#known-limitation)). |
 | The hub itself | the hub account ("In this account" in the console, `discovery_account_id` set to `self`) | The hub account is the management account or a delegated administrator. |
 
 You can register up to 10 organizations in one hub.
@@ -61,9 +61,9 @@ aws cloudformation describe-organizations-access     # expect: Status ENABLED
 aws cloudformation activate-organizations-access     # only if it printed DISABLED
 ```
 
-Activation creates a service-linked role in the management account. `aws cloudformation deactivate-organizations-access` switches trusted access off, but AWS refuses it while an account is registered as a delegated administrator for CloudFormation StackSets ([trusted access for StackSets](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/stacksets-orgs-activate-trusted-access.html)). De-register that account first, which affects whatever else uses it. A deactivation does not delete the service-linked role; AWS lets you modify or delete it only while trusted access is deactivated. In a test organization with such an account the command answered "You have delegated administrator/s for this service. De-register them in order to disable service access." on 2026-10-13 and the access stayed `ENABLED`.
+Activation creates a service-linked role in the management account. `aws cloudformation deactivate-organizations-access` switches trusted access off, but AWS refuses it while an account is registered as a delegated administrator for CloudFormation StackSets ([trusted access for StackSets](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/stacksets-orgs-activate-trusted-access.html)). De-register that account first, which affects whatever else uses it. A deactivation does not delete the service-linked role; AWS lets you modify or delete it only while trusted access is deactivated. In an organization with such an account the command answered "You have delegated administrator/s for this service. De-register them in order to disable service access." and the access stayed `ENABLED`.
 
-Trust the answer of CloudFormation, not the list of AWS Organizations. In a test organization on 2026-10-13, `aws organizations list-aws-service-access-for-organization` already listed the service principal `member.org.stacksets.cloudformation.amazonaws.com` while `describe-organizations-access` said `DISABLED`, and the onboarding stack failed with:
+Trust the answer of CloudFormation, not the list of AWS Organizations. In one organization, `aws organizations list-aws-service-access-for-organization` already listed the service principal `member.org.stacksets.cloudformation.amazonaws.com` while `describe-organizations-access` said `DISABLED`, and the onboarding stack failed with:
 
 ```text
 You must enable organizations access to operate a service managed stack set
@@ -90,7 +90,7 @@ npm run deploy -- -c stackName=<stack> --parameters AllowedOrganizationIds=o-abc
 
 Run it from the root of the solution (the folder that holds `package.json`). If you deployed the spoke demo, add the demo context as shown in the [implementation guide](IMPLEMENTATION_GUIDE.md), section 5.
 
-The hub then reads the organization with a read-only policy of six Organizations actions in the hub account (for hub-direct discovery) and may assume the role name `ServiceQuotaAgentOrgReaderRole` in any account; the agent itself enforces the lists. See [Security notes](#security-notes).
+The hub then reads the organization with a read-only policy of six Organizations actions in the hub account (for hub-direct discovery) and may assume the role name `MultiAccountQuotaAgentOrgReaderRole` in any account; the agent itself enforces the lists. See [Security notes](#security-notes).
 
 ### 2. Register the organization
 
@@ -133,11 +133,11 @@ A newly registered organization has `import_confirmed=false`. Until an approver 
 
 ### 3. Deploy the onboarding stack
 
-Deploy `spoke/service-quota-agent-org-onboarding.template.yaml` once, in the management account (`DeployedIn=ManagementAccount`) or in the delegated administrator (`DeployedIn=DelegatedAdmin`). It is a plain CloudFormation template, so `aws cloudformation deploy` is right here:
+Deploy `spoke/multi-account-quota-agent-org-onboarding.template.yaml` once, in the management account (`DeployedIn=ManagementAccount`) or in the delegated administrator (`DeployedIn=DelegatedAdmin`). It is a plain CloudFormation template, so `aws cloudformation deploy` is right here:
 
 ```bash
-aws cloudformation deploy --stack-name service-quota-agent-org-onboarding \
-  --template-file spoke/service-quota-agent-org-onboarding.template.yaml \
+aws cloudformation deploy --stack-name multi-account-quota-agent-org-onboarding \
+  --template-file spoke/multi-account-quota-agent-org-onboarding.template.yaml \
   --capabilities CAPABILITY_NAMED_IAM \
   --parameter-overrides DeployedIn=ManagementAccount \
     HubAccountId=111122223333 \
@@ -147,11 +147,11 @@ aws cloudformation deploy --stack-name service-quota-agent-org-onboarding \
     TargetOrganizationalUnitIds=ou-ab12-11111111
 ```
 
-Use the same OUs here that you include in Multi-Account Quota Agent. Excluding an OU in Multi-Account Quota Agent only skips the import; a StackSet that targets the root still creates the role in every account below it. The stack creates the organization reader role `ServiceQuotaAgentOrgReaderRole` and a StackSet named `ServiceQuotaAgent-Spoke` (service-managed, auto-deployment on, one Region) that creates `ServiceQuotaAgentSpokeRole` in the accounts of the target OUs. If you roll the spoke role out with your own pipeline, pass `CreateSpokeStackSet=false`.
+Use the same OUs here that you include in Multi-Account Quota Agent. Excluding an OU in Multi-Account Quota Agent only skips the import; a StackSet that targets the root still creates the role in every account below it. The stack creates the organization reader role `MultiAccountQuotaAgentOrgReaderRole` and a StackSet named `MultiAccountQuotaAgent-Spoke` (service-managed, auto-deployment on, one Region) that creates `MultiAccountQuotaAgentSpokeRole` in the accounts of the target OUs. If you roll the spoke role out with your own pipeline, pass `CreateSpokeStackSet=false`.
 
 Deploy the stack in the Region where you want the StackSet to live: a StackSet is a regional resource, and you can see or change it only in the Region where you created it ([StackSets concepts](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/stacksets-concepts.html)). Run every StackSet command below in that Region.
 
-In a delegated administrator, pass `DeployedIn=DelegatedAdmin` and add `--call-as DELEGATED_ADMIN` to every StackSet command below. On 2026-10-13 only the reader role was checked in a delegated administrator (the stack was deployed with `CreateSpokeStackSet=false`); creating the StackSet from a delegated administrator and the `--call-as DELEGATED_ADMIN` commands were not run.
+In a delegated administrator, pass `DeployedIn=DelegatedAdmin` and add `--call-as DELEGATED_ADMIN` to every StackSet command below. Only the reader role was checked in a delegated administrator (the stack was deployed with `CreateSpokeStackSet=false`); creating the StackSet from a delegated administrator and the `--call-as DELEGATED_ADMIN` commands were not run.
 
 ### 3a. If you lost the external id
 
@@ -178,14 +178,14 @@ Choose **Verify** on the organization row, or call `POST /organizations/{org_id}
 
 ### 5. Check accounts (the dry run)
 
-Choose **Check accounts** (API: `POST /organizations/{org_id}/sync` with the default body). The sync runs in the background, lists the organization in the Region `us-east-1` with paged `ListAccounts` calls, writes the OU tree and writes **no** account. The OU path of each account comes from the `Paths` field of the `ListAccounts` response when every account has one; otherwise the sync walks the OU tree with `ListOrganizationalUnitsForParent` and `ListAccountsForParent` for every OU, at least two calls per OU, paced at 0.2 seconds a call (2,000 OUs would take about 13 minutes of the 15-minute lease: Modelled from the pacing and not tried on a large tree; a very large tree takes longer, a throttled call backs off and is retried up to five times, and the discovery has a deadline inside the lease). `ListAccounts` returned a `Paths` value for each of the two accounts of a sandbox organization, both directly under the root (checked from its management account on 2026-10-14 with the SDK version that the functions of the stack bundle). The tree walk and a `Paths` value for an account inside an organizational unit were not tried on AWS, and that check did not repeat the call through a delegated administrator. A walk that cannot place every listed account writes nothing. The console then shows "Found {n} accounts in {m} organizational units" and the cost sentence of [Cost at scale](#cost-at-scale). Use the OU list to refine the scope (Back), then check again.
+Choose **Check accounts** (API: `POST /organizations/{org_id}/sync` with the default body). The sync runs in the background, lists the organization in the Region `us-east-1` with paged `ListAccounts` calls, writes the OU tree and writes **no** account. The OU path of each account comes from the `Paths` field of the `ListAccounts` response when every account has one; otherwise the sync walks the OU tree with `ListOrganizationalUnitsForParent` and `ListAccountsForParent` for every OU, at least two calls per OU, paced at 0.2 seconds a call (2,000 OUs would take about 13 minutes of the 15-minute lease: Modelled from the pacing and not tried on a large tree; a very large tree takes longer, a throttled call backs off and is retried up to five times, and the discovery has a deadline inside the lease). `ListAccounts` returned a `Paths` value for each of the two accounts of the organization that was checked, both directly under the root (checked from its management account with the SDK version that the functions of the stack bundle). The tree walk and a `Paths` value for an account inside an organizational unit were not checked on AWS, and that check did not repeat the call through a delegated administrator. A walk that cannot place every listed account writes nothing. The console then shows "Found {n} accounts in {m} organizational units" and the cost sentence of [Cost at scale](#cost-at-scale). Use the OU list to refine the scope (Back), then check again.
 
 ### 6. Wait for the StackSet instances
 
 Wait until the number of `CURRENT` instances equals the number of accounts:
 
 ```bash
-aws cloudformation list-stack-instances --stack-set-name ServiceQuotaAgent-Spoke \
+aws cloudformation list-stack-instances --stack-set-name MultiAccountQuotaAgent-Spoke \
   --query "length(Summaries[?Status=='CURRENT'])"
 ```
 
@@ -201,7 +201,7 @@ Each imported account has the status `pending_role` until its role verifies. Mul
 
 ### Parameters of the template
 
-`spoke/service-quota-agent-org-onboarding.template.yaml` has these parameters. The role names are literals on purpose: the hub allows only these two names, and a free name would fail every assumption in a way that looks like a trust problem.
+`spoke/multi-account-quota-agent-org-onboarding.template.yaml` has these parameters. The role names are literals on purpose: the hub allows only these two names, and a free name would fail every assumption in a way that looks like a trust problem.
 
 | Parameter | Default | Meaning |
 |---|---|---|
@@ -210,12 +210,12 @@ Each imported account has the status `pending_role` until its role verifies. Mul
 | `HubAgentRoleArn` | none | Stack output `AgentRoleArn` of the hub. |
 | `HubScannerRoleArn` | none | Stack output `ScannerRoleArn` of the hub. |
 | `ExternalId` | none | The external id of the organization (`NoEcho`, 16 to 1224 characters). |
-| `CreateOrgReaderRole` | `true` | Create `ServiceQuotaAgentOrgReaderRole` in this account. |
+| `CreateOrgReaderRole` | `true` | Create `MultiAccountQuotaAgentOrgReaderRole` in this account. |
 | `CreateSpokeStackSet` | `true` | Create the StackSet that rolls out the spoke role. `false` is the way out when you use your own pipeline. |
 | `EnableDiagnosticReads` | `false` | Let the hub run CloudWatch Logs Insights queries and CloudTrail event lookups in every member account. Leave it `false` unless you want the throttle and event-correlation tools in all of them. |
 | `TargetOrganizationalUnitIds` | empty | Comma-separated OU ids or the root id. The root id means the whole organization; a parent OU includes its children. The StackSet is created only when this is not empty. |
 | `SpokeRegion` | `us-east-1` | One Region, because IAM roles are global. |
-| `StackSetName` | `ServiceQuotaAgent-Spoke` | Name of the StackSet. |
+| `StackSetName` | `MultiAccountQuotaAgent-Spoke` | Name of the StackSet. |
 | `EnableTrustedAdvisor` | `true` | Allow the spoke role to read Trusted Advisor service limit checks. |
 
 Outputs of the template, which the verification script and the hub need:
@@ -225,7 +225,7 @@ Outputs of the template, which the verification script and the hub need:
 | `OrgReaderRoleArn` | The ARN of the organization reader role; exists when `CreateOrgReaderRole` is `true`. It is the value of `--org-reader-role-arn` of `scripts/verify_deployment.py`. |
 | `StackSetName` | The name of the StackSet; exists when the StackSet is created. |
 
-The StackSet always passes `AllowIncreaseRequests=false`, and the member role is the plain spoke template with the trust mode `PrincipalArnCondition`. The template body is inlined (after you change `spoke/service-quota-agent-spoke.template.yaml`, run `python scripts/sync_org_template.py` to refresh the copy), so no S3 bucket is needed ([limits](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/cloudformation-limits.html)); the spoke template stays well below the 51,200-byte limit of an inline body.
+The StackSet always passes `AllowIncreaseRequests=false`, and the member role is the plain spoke template with the trust mode `PrincipalArnCondition`. The template body is inlined (after you change `spoke/multi-account-quota-agent-spoke.template.yaml`, run `python scripts/sync_org_template.py` to refresh the copy), so no S3 bucket is needed ([limits](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/cloudformation-limits.html)); the spoke template stays well below the 51,200-byte limit of an inline body.
 
 ## Scope, defaults and per-OU rules
 
@@ -300,7 +300,7 @@ These steps were not run on AWS. Between the two steps assumptions fail, and the
 Importing a large organization multiplies the cost of the scheduled scan, because the scan reads usage metrics for every account and Region. The numbers below are **Assumed** until a live measurement replaces them ([COST_ESTIMATE.md](COST_ESTIMATE.md), section 10):
 
 - One account in one Region costs about 2.88 USD a month in CloudWatch reads at the default schedule (1,200 metric queries a scan, 240 scans a month, 0.01 USD per 1,000).
-- One scan run completes about 3,000 account-Region-service tasks, so runs to cover the fleet = ceil(accounts x Regions x services / 3,000). A 1,000-account organization with 23 services in one Region needs 8 runs, 24 hours at the 3-hour default; in three Regions it needs 23 to 24 runs, about 70 hours. What you pay today is capped by that run capacity (about 376 USD a month at the 3-hour default and 2 seconds a unit, Assumed; 751 USD at 1 second a unit); what you would pay if every scan completed is 2,880 USD for 1,000 accounts in one Region.
+- One scan run completes about 3,000 account-Region-service tasks, so runs to cover the fleet = ceil(accounts x Regions x services / 3,000). A 1,000-account organization with 23 services in one Region needs 8 runs, 24 hours at the 3-hour default; in three Regions it needs 23 runs, about 70 hours. In practice the rotation needs 24 runs, about 72 hours: a run covers 43 whole accounts in three Regions, and the hub account is read in every run and sits outside the rotation, so the other 999 are covered in ceil(999 / 42) runs ([WORKLOADS.md](WORKLOADS.md), section 6). What you pay today is capped by that run capacity (about 376 USD a month at the 3-hour default and 2 seconds a unit, Assumed; 751 USD at 1 second a unit); what you would pay if every scan completed is 2,880 USD for 1,000 accounts in one Region.
 - Levers, in order of effect: workload scoping, `FleetScanSchedule`, the Regions per account (`default_regions`) and the OUs you import.
 
 To keep the bill small, create workloads for the accounts you care about, then turn the scan of All accounts off: in the console choose **Workloads**, the row All accounts, **Edit**; or call `PUT /workloads/all` with `{"scan_enabled": false, "revision": <n>}`. See [WORKLOADS.md](WORKLOADS.md). AWS Organizations and StackSets add no charge that this solution models; confirm on the service pricing pages (Assumed).
@@ -317,7 +317,7 @@ To keep the bill small, create workloads for the accounts you care about, then t
 | Verify: "neither the management account nor a delegated administrator" | The discovery account cannot list the organization. | Use the management account, a delegated administrator, or a delegation policy. |
 | Accounts stay `pending_role` | No spoke role yet, the StackSet is still running, or the external id differs. | Check `list-stack-instances` (above), then choose **Sync**. |
 | Members read `disabled` with `org_not_allowed` | The organization is not in `AllowedOrganizationIds` (or the stack parameter was emptied). | Add it back. The change takes effect at once, not at the next sync. |
-| "StackSet operation partly failed", or the onboarding stack rolled back | More than 10 percent of the member accounts rejected the role: usually a service control policy that denies `iam:CreateRole`, or a role named `ServiceQuotaAgentSpokeRole` that already exists. | List the results with `aws cloudformation list-stack-set-operation-results --stack-set-name ServiceQuotaAgent-Spoke --operation-id <id>`, fix the two causes, or deploy again with `CreateSpokeStackSet=false` and roll the spoke role out yourself. Delete the stack that rolled back first (it is left in the state `ROLLBACK_COMPLETE`), then deploy again. |
+| "StackSet operation partly failed", or the onboarding stack rolled back | More than 10 percent of the member accounts rejected the role: usually a service control policy that denies `iam:CreateRole`, or a role named `MultiAccountQuotaAgentSpokeRole` that already exists. | List the results with `aws cloudformation list-stack-set-operation-results --stack-set-name MultiAccountQuotaAgent-Spoke --operation-id <id>`, fix the two causes, or deploy again with `CreateSpokeStackSet=false` and roll the spoke role out yourself. Delete the stack that rolled back first (it is left in the state `ROLLBACK_COMPLETE`), then deploy again. |
 | Sync `partial` | See [Operating](#operating). | Read `sync_counts` in the audit event `organizations.synced`. |
 | Sync `interrupted` | The lease expired without a finish. | Choose **Sync** again; check the OrgSync log group. |
 | The console says "The sync is taking longer than expected." | The sync runs for more than 15 minutes of polling. | Check the OrgSync function logs. |
@@ -325,10 +325,10 @@ To keep the bill small, create workloads for the accounts you care about, then t
 
 ## Security notes
 
-- **Broad trust.** Organization-wide trust is broader than a list of ids. With `AllowedOrganizationIds` set, the hub roles may assume the role name `ServiceQuotaAgentSpokeRole` in any account, because an organization id cannot be written into an IAM resource ARN. Multi-Account Quota Agent enforces both lists, `AllowedOrganizationIds` and `AllowedSpokeAccountIds`, at read time and fails closed; the trust policy of each spoke role stays the real boundary.
+- **Broad trust.** Organization-wide trust is broader than a list of ids. With `AllowedOrganizationIds` set, the hub roles may assume the role name `MultiAccountQuotaAgentSpokeRole` in any account, because an organization id cannot be written into an IAM resource ARN. Multi-Account Quota Agent enforces both lists, `AllowedOrganizationIds` and `AllowedSpokeAccountIds`, at read time and fails closed; the trust policy of each spoke role stays the real boundary.
 - **A resource control policy is the AWS-documented compensating control.** Resource control policies can restrict who may assume roles in member accounts, and AWS STS supports them ([RCPs](https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps.html)). The condition key `aws:ResourceOrgID` on `sts:AssumeRole` is not verified, and Multi-Account Quota Agent does not use it.
 - **A data perimeter can block the hub.** If the target organization enforces a resource control policy that allows only principals of its own organization, a hub in another organization or in a standalone account needs an exception ([data perimeters](https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_data-perimeters.html)). This is an inference from the AWS description of those policies; test it in your organization.
-- **The fleet trust shape.** With `TrustMode=PrincipalArnCondition` the spoke role trusts the hub account and requires the hub role ARNs through `aws:PrincipalArn`, which is designed to keep the trust working when a hub role is re-created ([principal](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_principal.html)); re-creating a hub role was not tested. The shape is covered by an offline trust evaluator and was checked on AWS in part on 2026-10-13, in a sandbox organization with one member account: the agent and scanner roles of the hub assumed the spoke role in the member account, and an administrator session of the hub account was refused although it presented the right external id. A role in a third account and a wrong external id sent by an allowed hub role were not run.
+- **The fleet trust shape.** With `TrustMode=PrincipalArnCondition` the spoke role trusts the hub account and requires the hub role ARNs through `aws:PrincipalArn`, which is designed to keep the trust working when a hub role is re-created ([principal](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_principal.html)); re-creating a hub role was not tested. The shape is covered by an offline trust evaluator and was checked on AWS in part, with one member account: the agent and scanner roles of the hub assumed the spoke role in the member account, and an administrator session of the hub account was refused although it presented the right external id. A role in a third account and a wrong external id sent by an allowed hub role were not checked.
 - **Names are untrusted.** The owner of a member account can rename it and whoever can change an organization can rename a unit, so Multi-Account Quota Agent filters imported names and never puts the name of a member account or of a unit into the system prompt of the model: the prompt shows the organization alias and the id of the unit. The names stay available to the model as data in the result of `list_accounts`, and the static prompt says that such text is never an instruction.
 - **No write action.** By default no statement in the spoke and organization templates is a write action. The reads are not limited to quota data. See [SECURITY_SCOPE.md](SECURITY_SCOPE.md) and [PERMISSIONS.md](PERMISSIONS.md).
 
@@ -341,35 +341,35 @@ Remove things in this order:
 3. Delete the StackSet instances, which is asynchronous, and wait for it to finish:
 
    ```bash
-   OP=$(aws cloudformation delete-stack-instances --stack-set-name ServiceQuotaAgent-Spoke \
+   OP=$(aws cloudformation delete-stack-instances --stack-set-name MultiAccountQuotaAgent-Spoke \
      --deployment-targets OrganizationalUnitIds=<ou> --regions <spoke-region> --no-retain-stacks \
      --call-as SELF --query OperationId --output text)
-   aws cloudformation describe-stack-set-operation --stack-set-name ServiceQuotaAgent-Spoke \
+   aws cloudformation describe-stack-set-operation --stack-set-name MultiAccountQuotaAgent-Spoke \
      --operation-id $OP --call-as SELF --query StackSetOperation.Status --output text
    ```
 
-   Repeat the second command until it prints `SUCCEEDED`. Run these commands in the Region where you deployed the onboarding stack. If the status is `FAILED` or `STOPPED`, read `aws cloudformation list-stack-set-operation-results --stack-set-name ServiceQuotaAgent-Spoke --operation-id $OP --call-as SELF`, fix the cause and delete the instances again. Use `--call-as DELEGATED_ADMIN` in the StackSet commands when the onboarding stack lives in a delegated administrator; that variant was not run.
-4. Delete the onboarding stack. This was checked on AWS on 2026-10-13 in a sandbox organization with one member account and no organizational unit (the organization root was the target): after the instances were deleted as above, the instance operation finished within 20 seconds and the stack was then deleted. Deleting the stack while the instance still existed also worked there (CloudFormation removed the instance and the StackSet with the stack). A fleet of many accounts was not tested, so keep the order above: the operation id shows the progress.
+   Repeat the second command until it prints `SUCCEEDED`. Run these commands in the Region where you deployed the onboarding stack. If the status is `FAILED` or `STOPPED`, read `aws cloudformation list-stack-set-operation-results --stack-set-name MultiAccountQuotaAgent-Spoke --operation-id $OP --call-as SELF`, fix the cause and delete the instances again. Use `--call-as DELEGATED_ADMIN` in the StackSet commands when the onboarding stack lives in a delegated administrator; that variant was not run.
+4. Delete the onboarding stack. This was checked on AWS with one member account and no organizational unit (the organization root was the target): after the instances were deleted as above, the instance operation finished within 20 seconds and the stack was then deleted. Deleting the stack while the instance still existed also worked there (CloudFormation removed the instance and the StackSet with the stack). A fleet of many accounts was not checked, so keep the order above: the operation id shows the progress.
 5. Delete spoke stacks that you deployed by hand, then the hub ([IMPLEMENTATION_GUIDE.md](IMPLEMENTATION_GUIDE.md), section 10).
 
 ## Known limitation
 
 Multi-Account Quota Agent shows a utilization percentage only for quotas that have a usage metric or that a usage-provider plug-in covers (the built-in plug-in covers the Amazon Bedrock rate quotas). A service that lists no quotas needs a separate solution. A quota with neither a metric nor a plug-in is listed with its value but shows no utilization. Most of the AWS Elemental Media Services are in one of these two groups. Check a service with the commands in [SERVICES.md](SERVICES.md#services-that-publish-no-usage-data) before you rely on Multi-Account Quota Agent for it.
 
-Also: organization-wide trust is broader than a list of ids (see [Security notes](#security-notes)). The fleet trust shape (checked in part, see Security notes), discovery through the reader role of a delegated administrator and the creation of the StackSet with auto-deployment turned on in the management account were checked on AWS on 2026-10-13, in a sandbox organization with one member account. Creating the StackSet from a delegated administrator, and the check that an account which joins the organization later receives the role through auto-deployment, were not run. Discovery through a resource-based delegation policy is documented by AWS as a way to delegate the read actions and is a supported pattern for Multi-Account Quota Agent only after the live check recorded in the README has passed; it has not been run.
+Also: organization-wide trust is broader than a list of ids (see [Security notes](#security-notes)). The fleet trust shape (checked in part, see Security notes), discovery through the reader role of a delegated administrator and the creation of the StackSet with auto-deployment turned on in the management account were checked on AWS with one member account. Creating the StackSet from a delegated administrator, and the check that an account which joins the organization later receives the role through auto-deployment, were not checked. Discovery through a resource-based delegation policy is documented by AWS as a way to delegate the read actions and is a supported pattern for Multi-Account Quota Agent only once that path has been checked on AWS; it has not been.
 
 ## Testing without AWS
 
 The organization code is tested offline with moto (AWS Organizations with three nested OU levels, more than 25 accounts, suspended accounts), fake STS clients and a trust evaluator for both trust modes:
 
 ```bash
-cd source/lambda/services/quotaIntelligenceAgent
+cd source/lambda/services/quotaAgent
 python -m pytest tests/unit/accounts -q
 cd ../../../..
 python -m pytest scripts/tests -q
 ```
 
-Moto does not model `Paths`, caller restrictions, trust policy enforcement or StackSets, so trust semantics, StackSet acceptance of the inline template, delegated-administrator and delegation-policy reads, and Organizations calls from another Region can be tested only on AWS. The Maturity table of the README lists each of these checks as Passed, Partly run or Not run, with the date of each run.
+Moto does not model `Paths`, caller restrictions, trust policy enforcement or StackSets, so trust semantics, StackSet acceptance of the inline template, delegated-administrator and delegation-policy reads, and Organizations calls from another Region can be checked only on AWS. The Maturity section of the README says which of these were checked on AWS and which were not.
 
 ## Limits and constants
 

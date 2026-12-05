@@ -50,8 +50,8 @@ The stack parameter `Plugins` holds a JSON list; it becomes the `QS_PLUGINS` env
   {"id": "bedrock_usage"},
   {"id": "trusted_advisor"},
   {"id": "sns_notifier"},
-  {"id": "slack_notifier", "enabled": false, "settings": {"webhook_param": "/service-quota-agent/<stack>/slack-webhook"}},
-  {"id": "module:my_pkg.webhook_notifier:WebhookNotifier", "settings": {"url_param": "/service-quota-agent/<stack>/webhook-url"}}
+  {"id": "slack_notifier", "enabled": false, "settings": {"webhook_param": "/multi-account-quota-agent/<stack>/slack-webhook"}},
+  {"id": "module:my_pkg.webhook_notifier:WebhookNotifier", "settings": {"url_param": "/multi-account-quota-agent/<stack>/webhook-url"}}
 ]
 ```
 
@@ -64,7 +64,7 @@ The stack parameter `Plugins` holds a JSON list; it becomes the `QS_PLUGINS` env
 The command below keeps the three default plug-ins and adds `slack_notifier`. Deploy with your value, from the root of the solution (the folder that holds `package.json`):
 
 ```bash
-npm run deploy -- -c stackName=<stack> --parameters Plugins='[{"id":"bedrock_usage"},{"id":"trusted_advisor"},{"id":"sns_notifier"},{"id":"slack_notifier","settings":{"webhook_param":"/service-quota-agent/<stack>/slack-webhook"}}]'
+npm run deploy -- -c stackName=<stack> --parameters Plugins='[{"id":"bedrock_usage"},{"id":"trusted_advisor"},{"id":"sns_notifier"},{"id":"slack_notifier","settings":{"webhook_param":"/multi-account-quota-agent/<stack>/slack-webhook"}}]'
 ```
 
 If you deployed the spoke demo, add the demo context as shown in the [implementation guide](IMPLEMENTATION_GUIDE.md), section 5.
@@ -72,7 +72,7 @@ If you deployed the spoke demo, add the demo context as shown in the [implementa
 Create the Slack webhook parameter as a SecureString first:
 
 ```bash
-aws ssm put-parameter --name /service-quota-agent/<stack>/slack-webhook --type SecureString --value '<webhook url>'
+aws ssm put-parameter --name /multi-account-quota-agent/<stack>/slack-webhook --type SecureString --value '<webhook url>'
 ```
 
 Check the result in the UI (the plug-in status view) or with `GET /plugins`, which lists each plug-in's `id`,
@@ -88,8 +88,8 @@ before you enable it, and keep them as narrow as the example below.
 A notifier that posts a short message to any HTTPS webhook. The URL lives in an SSM SecureString; the plug-in
 reads it once per container.
 
-`source/lambda/services/quotaIntelligenceAgent/src/my_pkg/__init__.py` (empty) and
-`source/lambda/services/quotaIntelligenceAgent/src/my_pkg/webhook_notifier.py`:
+`source/lambda/services/quotaAgent/src/my_pkg/__init__.py` (empty) and
+`source/lambda/services/quotaAgent/src/my_pkg/webhook_notifier.py`:
 
 ```python
 """Posts a summary of new quota findings to a generic HTTPS webhook."""
@@ -153,7 +153,7 @@ class WebhookNotifier:
         return NotifyResult(self.name, 200 <= status < 300, f"HTTP {status}")
 ```
 
-Enable it with `{"id": "module:my_pkg.webhook_notifier:WebhookNotifier", "settings": {"url_param": "/service-quota-agent/<stack>/webhook-url"}}`.
+Enable it with `{"id": "module:my_pkg.webhook_notifier:WebhookNotifier", "settings": {"url_param": "/multi-account-quota-agent/<stack>/webhook-url"}}`.
 
 The Lambda bundle holds the contents of `src/` and nothing beside it, so a module outside `src/` is not deployed:
 its entry is skipped and shown with an import error.
@@ -232,7 +232,7 @@ Return `None` when you cannot compute a value; the pipeline then treats the quot
 ## Test a plug-in
 
 Plug-ins are plain classes; test them with a stub client and no AWS. Put the test under
-`source/lambda/services/quotaIntelligenceAgent/tests/`: its `conftest.py` puts `src/` on the import path, so `my_pkg` and
+`source/lambda/services/quotaAgent/tests/`: its `conftest.py` puts `src/` on the import path, so `my_pkg` and
 `src.plugins.base` both resolve.
 
 ```python

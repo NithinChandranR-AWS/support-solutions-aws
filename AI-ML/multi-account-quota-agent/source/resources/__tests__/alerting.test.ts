@@ -30,7 +30,7 @@ describe("alert topic policy", () => {
       "AWS::Partition": "aws",
       "AWS::Region": REGION,
       "AWS::AccountId": ACCOUNT,
-      "AWS::StackName": "test-service-quota-agent",
+      "AWS::StackName": "test-multi-account-quota-agent",
     };
     const rendered = evaluate(policies[0].Properties, defaultParameters(json), json.Conditions ?? {}, {
       unknownRef: (name) => pseudo[name] ?? TOPIC_ARN,

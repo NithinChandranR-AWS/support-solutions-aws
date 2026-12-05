@@ -4,7 +4,7 @@
 
 """Keep the inline body of the organization onboarding template equal to the spoke template.
 
-``spoke/service-quota-agent-org-onboarding.template.yaml`` creates a service-managed StackSet whose ``TemplateBody`` is the
+``spoke/multi-account-quota-agent-org-onboarding.template.yaml`` creates a service-managed StackSet whose ``TemplateBody`` is the
 spoke template, copied inline with eight spaces of indentation (a StackSet cannot reference a file, and a public URL is
 not an accepted template location). This script rewrites that copy, or with ``--check`` only compares it:
 
@@ -28,8 +28,8 @@ from pathlib import Path
 from typing import List, Optional, Sequence, Tuple
 
 REPO = Path(__file__).resolve().parents[1]
-SPOKE_FILE = REPO / "spoke" / "service-quota-agent-spoke.template.yaml"
-ONBOARDING_FILE = REPO / "spoke" / "service-quota-agent-org-onboarding.template.yaml"
+SPOKE_FILE = REPO / "spoke" / "multi-account-quota-agent-spoke.template.yaml"
+ONBOARDING_FILE = REPO / "spoke" / "multi-account-quota-agent-org-onboarding.template.yaml"
 
 MARKER = "      TemplateBody: |"
 INDENT = " " * 8

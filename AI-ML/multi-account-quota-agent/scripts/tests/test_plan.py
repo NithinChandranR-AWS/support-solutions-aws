@@ -13,8 +13,8 @@ from qs_verify import plan
 from qs_verify.framework import REGISTRY
 
 REPO = Path(__file__).resolve().parents[2]
-HANDLER = REPO / "source/lambda/services/quotaIntelligenceAgent/src/lambda_handler.py"
-CONSTRUCT = REPO / "source/resources/lib/quota-intelligence-agent.construct.ts"
+HANDLER = REPO / "source/lambda/services/quotaAgent/src/lambda_handler.py"
+CONSTRUCT = REPO / "source/resources/lib/quota-agent.construct.ts"
 
 
 def test_every_planned_call_exists_in_the_api_with_the_fields_it_sends():
@@ -145,7 +145,7 @@ def test_dry_run_reports_the_organization_round_trip_without_printing_the_extern
     assert vd.main(["--dry-run", "--only", "organizations"]) == 0
     assert "organization round trip skipped: needs --organization-id" in capsys.readouterr().out
     argv = ["--dry-run", "--only", "organizations", "--organization-id", "o-bbbbbbbbbb",
-            "--org-reader-role-arn", "arn:aws:iam::444455556666:role/ServiceQuotaAgentOrgReaderRole", "--org-external-id", "0123456789abcdef0123"]
+            "--org-reader-role-arn", "arn:aws:iam::444455556666:role/MultiAccountQuotaAgentOrgReaderRole", "--org-external-id", "0123456789abcdef0123"]
     assert vd.main(argv) == 0
     out = capsys.readouterr().out
     assert "will run for o-bbbbbbbbbb (skipped when it is already registered)" in out and "0123456789abcdef0123" not in out

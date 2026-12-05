@@ -12,7 +12,7 @@ import { AGENT_SOURCE_DIR, CommandResult, CommandRunner, LocalPythonBundling, ag
 const ALIAS_SHIM = path.join(__dirname, "../bundling/src-alias/__init__.py");
 const tempDir = (prefix: string) => fs.mkdtempSync(path.join(os.tmpdir(), prefix));
 
-/** A source tree shaped like quotaIntelligenceAgent: requirements.txt and a src/ folder. */
+/** A source tree shaped like quotaAgent: requirements.txt and a src/ folder. */
 function fakeSource(): string {
   const root = tempDir("qs-source-");
   fs.writeFileSync(path.join(root, "requirements.txt"), "boto3\n");
@@ -122,7 +122,7 @@ describe("src alias package", () => {
     fs.writeFileSync(path.join(bundle, "audit", "__init__.py"), "");
     fs.writeFileSync(path.join(bundle, "audit", "exporter.py"), "STATE = {'calls': 0}\ndef handler(event, context):\n    STATE['calls'] += 1\n    return STATE['calls']\n");
     fs.writeFileSync(path.join(bundle, "context.py"), "VALUE = 7\n");
-    const result = spawnSync(process.env.SERVICE_QUOTA_AGENT_PYTHON ?? "python3", ["-c", code], { cwd: bundle, encoding: "utf-8" });
+    const result = spawnSync(process.env.MULTI_ACCOUNT_QUOTA_AGENT_PYTHON ?? "python3", ["-c", code], { cwd: bundle, encoding: "utf-8" });
     return { status: result.status, stdout: result.stdout.trim(), stderr: result.stderr };
   }
 
@@ -151,20 +151,20 @@ describe("agentCode", () => {
   let savedPython: string | undefined;
 
   beforeEach(() => {
-    savedBundleDir = process.env.SERVICE_QUOTA_AGENT_BUNDLE_DIR;
-    savedPython = process.env.SERVICE_QUOTA_AGENT_PYTHON;
+    savedBundleDir = process.env.MULTI_ACCOUNT_QUOTA_AGENT_BUNDLE_DIR;
+    savedPython = process.env.MULTI_ACCOUNT_QUOTA_AGENT_PYTHON;
   });
   afterEach(() => {
-    if (savedBundleDir === undefined) delete process.env.SERVICE_QUOTA_AGENT_BUNDLE_DIR;
-    else process.env.SERVICE_QUOTA_AGENT_BUNDLE_DIR = savedBundleDir;
-    if (savedPython === undefined) delete process.env.SERVICE_QUOTA_AGENT_PYTHON;
-    else process.env.SERVICE_QUOTA_AGENT_PYTHON = savedPython;
+    if (savedBundleDir === undefined) delete process.env.MULTI_ACCOUNT_QUOTA_AGENT_BUNDLE_DIR;
+    else process.env.MULTI_ACCOUNT_QUOTA_AGENT_BUNDLE_DIR = savedBundleDir;
+    if (savedPython === undefined) delete process.env.MULTI_ACCOUNT_QUOTA_AGENT_PYTHON;
+    else process.env.MULTI_ACCOUNT_QUOTA_AGENT_PYTHON = savedPython;
   });
 
-  test("uses a pre-built directory as is when SERVICE_QUOTA_AGENT_BUNDLE_DIR is set", () => {
+  test("uses a pre-built directory as is when MULTI_ACCOUNT_QUOTA_AGENT_BUNDLE_DIR is set", () => {
     const prebuilt = tempDir("qs-prebuilt-");
     fs.writeFileSync(path.join(prebuilt, "marker.py"), "x = 1\n");
-    process.env.SERVICE_QUOTA_AGENT_BUNDLE_DIR = prebuilt;
+    process.env.MULTI_ACCOUNT_QUOTA_AGENT_BUNDLE_DIR = prebuilt;
     const app = new App();
     const stack = new Stack(app, "PrebuiltStack");
     new lambda.Function(stack, "Fn", { runtime: lambda.Runtime.PYTHON_3_12, handler: "marker.handler", code: agentCode() });
@@ -175,9 +175,9 @@ describe("agentCode", () => {
   });
 
   test("without a pre-built directory it bundles locally (no Docker) and stages sources plus the alias package", () => {
-    delete process.env.SERVICE_QUOTA_AGENT_BUNDLE_DIR;
+    delete process.env.MULTI_ACCOUNT_QUOTA_AGENT_BUNDLE_DIR;
     // `true` accepts any arguments and exits 0, standing in for a pip run that needs no network.
-    process.env.SERVICE_QUOTA_AGENT_PYTHON = "/usr/bin/true";
+    process.env.MULTI_ACCOUNT_QUOTA_AGENT_PYTHON = "/usr/bin/true";
     const app = new App();
     const stack = new Stack(app, "LocalBundleStack");
     new lambda.Function(stack, "Fn", { runtime: lambda.Runtime.PYTHON_3_12, handler: "lambda_handler.handler", code: agentCode() });

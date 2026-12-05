@@ -1,7 +1,7 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: MIT-0
 
-"""Additions to measure_cost.py in version 1.1.0: any model id, prices from the command line, tokens only, the model-class table and the scale estimate."""
+"""Additions to measure_cost.py for the second round of features: any model id, prices from the command line, tokens only, the model-class table and the scale estimate."""
 
 import json
 from datetime import datetime, timedelta, timezone

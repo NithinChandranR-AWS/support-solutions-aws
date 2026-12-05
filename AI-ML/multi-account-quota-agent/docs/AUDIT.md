@@ -68,7 +68,7 @@ summary call failed and the plain summary was sent. The reason table is in [MODE
 - **Prompt and answer text.** Only SHA-256 hashes and lengths are stored. The audit writer supports
   `AUDIT_STORE_PROMPT_PREFIX=N` (0 to 200 characters, default 0), which stores a redacted prefix of the prompt, but the
   stack fixes the variable at 0 and has no parameter for it. To store a prefix, change the `AUDIT_STORE_PROMPT_PREFIX`
-  entry in the environment block of `source/resources/lib/quota-intelligence-agent.construct.ts` and redeploy;
+  entry in the environment block of `source/resources/lib/quota-agent.construct.ts` and redeploy;
   redaction removes AWS access keys, passwords, 12-digit account ids, e-mail addresses and bearer tokens.
 - **Tool arguments and results.** Only the tool name, a hash of the arguments, duration and status.
 - **Application logs.** CloudWatch logs hold operational lines with the correlation id, not prompt text or
@@ -101,15 +101,15 @@ GOVERNANCE mode an administrator can bypass the retention (see [Tamper evidence]
 retention and the lock mode with that in mind, and copy the records elsewhere if you must keep them longer.
 
 API access log: the access log of API Gateway is a separate store from the audit events above. Each request to the API
-stage writes one JSON line to the log group `/aws/apigw/quota-intelligence-agent-<stack>` (the stack name replaces
+stage writes one JSON line to the log group `/aws/apigw/quota-agent-<stack>` (the stack name replaces
 `<stack>`) with these fields: `requestId`, `correlationId`, `integrationRequestId`, `ip` (the caller's source IP
 address), `sub` (the `sub` claim of the Cognito token), `email` (the `email` claim of the Cognito token), `method`,
 `resourcePath`, `status`, `responseLatency`, `integrationStatus` and `errorMessage`. The fields are set in the
-`accessLogFormat` of the API stage in `source/resources/lib/quota-intelligence-agent.construct.ts`. The log group has
+`accessLogFormat` of the API stage in `source/resources/lib/quota-agent.construct.ts`. The log group has
 the retention of the stack parameter `LogRetentionDays` (default 30 days) and is encrypted with the customer managed
 key that encrypts the other log groups that the stack creates for its own functions and API. To keep a field out of
 the log, delete its line from `accessLogFormat` and deploy the stack again; there is no stack parameter for it. The
-test `source/resources/__tests__/quota-intelligence-agent.construct.test.ts` asserts that `ip`, `sub` and `email` are
+test `source/resources/__tests__/quota-agent.construct.test.ts` asserts that `ip`, `sub` and `email` are
 in the format, so change it with the format.
 
 ## Tamper evidence

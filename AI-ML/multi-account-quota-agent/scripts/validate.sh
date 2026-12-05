@@ -28,13 +28,12 @@ is_text() { case "$1" in *.png|*.jpg|*.svg|*.ico|*.woff|*.woff2|*.zip|package-lo
 echo "Required files"
 for f in README.md NOTICE THIRD-PARTY-LICENSES .gitignore \
          requirements.txt pyproject.toml .env.example .cfnlintrc \
-         docs/SECURITY_SCAN_JUSTIFICATION.md \
          docs/ARCHITECTURE.md docs/IMPLEMENTATION_GUIDE.md docs/COST_ESTIMATE.md docs/SECURITY_SCOPE.md docs/PERMISSIONS.md \
          docs/MODELS.md docs/ORGANIZATIONS.md docs/WORKLOADS.md \
          docs/images/architecture.png docs/images/accounts-and-organizations.png docs/images/scan-and-audit-flow.png \
          docs/images/diagrams/architecture.py docs/images/diagrams/accounts_and_organizations.py docs/images/diagrams/scan_and_audit_flow.py \
          docs/images/diagrams/README.md \
-         spoke/service-quota-agent-spoke.template.yaml spoke/service-quota-agent-org-onboarding.template.yaml; do
+         spoke/multi-account-quota-agent-spoke.template.yaml spoke/multi-account-quota-agent-org-onboarding.template.yaml; do
   if [ -e "$f" ]; then ok "$f"; else bad "missing $f"; fi
 done
 
@@ -99,7 +98,7 @@ if python3 -m compileall -q source/lambda scripts >/dev/null 2>&1; then ok "comp
 
 if [ "${1:-}" = "--tests" ]; then
   echo "Unit tests"
-  if python3 -m pytest -q -p no:cacheprovider source/lambda/services/quotaIntelligenceAgent scripts/tests; then ok "pytest"; else bad "pytest failed"; fi
+  if python3 -m pytest -q -p no:cacheprovider source/lambda/services/quotaAgent scripts/tests; then ok "pytest"; else bad "pytest failed"; fi
 fi
 
 if [ "$fail" -eq 0 ]; then echo "validate.sh: all checks passed"; else echo "validate.sh: FAILED"; fi

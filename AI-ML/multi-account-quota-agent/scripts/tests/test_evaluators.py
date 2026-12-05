@@ -8,7 +8,7 @@ from qs_verify import evaluators as ev
 
 NOW = datetime(2026, 10, 9, 12, 0, tzinfo=timezone.utc)
 SUB = "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
-ROLE = "arn:aws:iam::111122223333:role/ServiceQuotaAgentSpokeRole"
+ROLE = "arn:aws:iam::111122223333:role/MultiAccountQuotaAgentSpokeRole"
 
 
 def test_session_prefix_is_qs_plus_twenty_sanitized_characters():

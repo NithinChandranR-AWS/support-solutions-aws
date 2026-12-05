@@ -2,7 +2,7 @@
 
 ## The catalog
 
-`source/lambda/services/quotaIntelligenceAgent/src/catalog/services.json` lists the AWS services Multi-Account Quota Agent
+`source/lambda/services/quotaAgent/src/catalog/services.json` lists the AWS services Multi-Account Quota Agent
 knows how to present: 64 service codes in 11 categories, each with a display name, a short note and a
 `default` flag. The UI's service picker reads it through `GET /catalog`; the pipeline and the fleet scan use
 the defaults when you name no services.
@@ -101,7 +101,7 @@ quota of your model on a dashboard before you rely on it.
 
 Multi-Account Quota Agent shows a utilization percentage only for quotas that have a usage metric or that a usage-provider plug-in covers (the built-in plug-in covers the Amazon Bedrock rate quotas). A service that lists no quotas needs a separate solution. A quota with neither a metric nor a plug-in is listed with its value but shows no utilization. Most of the AWS Elemental Media Services are in one of these two groups. Check a service with the commands below before you rely on Multi-Account Quota Agent for it.
 
-What one account showed on 2026-10-13 (read-only calls, one account and one Region; your account may differ):
+What one account showed (read-only calls, one account and one Region; your account may differ):
 
 | Service code | Quotas listed | Quotas with a usage metric |
 |---|---|---|

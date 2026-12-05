@@ -335,7 +335,7 @@ describe('the organization form', () => {
     expect(buildOrganizationBody(form, { discoveryRoleArn: org.discovery.roleArn })).toMatchObject({
       alias: 'Acme',
       discovery_account_id: '111122223333',
-      discovery_role_arn: 'arn:aws:iam::111122223333:role/ServiceQuotaAgentOrgReaderRole',
+      discovery_role_arn: 'arn:aws:iam::111122223333:role/MultiAccountQuotaAgentOrgReaderRole',
       include_ou_ids: ['*'],
       exclude_ou_ids: [OU_DEV],
       include_management_account: true,
@@ -357,7 +357,7 @@ describe('the organization form', () => {
       organizationToForm(
         normalizeOrganization(
           rawOrganization({
-            discovery: { account_id: '111122223333', role_arn: 'arn:aws:iam::111122223333:role/ServiceQuotaAgentOrgReaderRole', kind: 'role', is_management_account: isManagementAccount, management_account_id: '' },
+            discovery: { account_id: '111122223333', role_arn: 'arn:aws:iam::111122223333:role/MultiAccountQuotaAgentOrgReaderRole', kind: 'role', is_management_account: isManagementAccount, management_account_id: '' },
           })
         )
       ).discoveryKind;

@@ -15,7 +15,7 @@ import measure_cost as mc
 PRICING = mc.load_pricing()
 SONNET = "us.anthropic.claude-sonnet-4-6"
 
-# The four demo questions measured on 2026-10-08 (docs/COST.md).
+# The four demo questions of the first recorded measurement (docs/COST_ESTIMATE.md, section 13).
 MEASURED = mc.Tokens(input_tokens=55571, output_tokens=1997, invocations=8)
 REPORTS = [
     "REPORT RequestId: a Duration: 8112.77 ms Billed Duration: 10934 ms Memory Size: 1024 MB "
@@ -265,7 +265,7 @@ def test_the_certain_part_of_the_fixed_cost_is_the_template_counts_times_list_pr
     assert mc.fixed_monthly_by_kind(PRICING)["template"] == pytest.approx(3.00 + 1.90 + 3.00 + 5.00 + 3.00)
 
 
-PARAMETERS_TS = Path(__file__).resolve().parents[2] / "source/resources/lib/service-quota-agent-parameters.ts"
+PARAMETERS_TS = Path(__file__).resolve().parents[2] / "source/resources/lib/multi-account-quota-agent-parameters.ts"
 SCHEDULE = FIXED["schedule"]
 
 
@@ -374,8 +374,10 @@ def test_the_default_build_was_measured_on_the_default_model_and_the_stack_defau
     assert record["lambda"]["cold_starts"] == 0 and record["model_calls"] == 9 and record["window"].startswith("2026-10-15")
     tokens = mc.Tokens(**record["tokens_total"], invocations=record["model_calls"])
     assert mc.bedrock_cost_usd(mc.model_price(PRICING, record["model_id"]), tokens) == pytest.approx(0.096541, abs=1e-5)
-    # The record names the stack it was measured on, and no caveat about a later build is left in it.
-    assert "2026-10-14 from the default build of version 1.1.0" in record["stack"] and "built before" not in json.dumps(record)
+    # The record names the stack it was measured on and says that build predates the release, so no reader takes it for the released code.
+    assert "2026-10-14 from the default build of the code as it stood before the 1.0.0 release" in record["stack"]
+    assert "the five questions were not asked again on the released code" in record["stack"]
+    assert "the system prompt did not change" not in json.dumps(record)
 
 
 def test_the_cold_question_is_the_only_other_record_and_it_wrote_the_prefix_that_the_warm_run_read():
@@ -424,7 +426,7 @@ def test_answer_cost_bands_low_is_the_measurement_plus_the_request_charge_cold_w
     assert bands["cold_extra"] == pytest.approx(6686 * (price["cache_write_per_million"] - price["cache_read_per_million"]) / 1_000_000)
     assert bands["cold"] == pytest.approx(bands["low"] + bands["cold_extra"])
     assert round(bands["cold_extra"], 4) == 0.0231
-    # The formula of docs/COST.md with the rounded tokens of one question: 3,218 input, 5,349 + 6,686 cached, 403 output.
+    # The formula of docs/COST_ESTIMATE.md section 13 with the rounded tokens of one question: 3,218 input, 5,349 + 6,686 cached, 403 output.
     rounded = (3218 * 3.00 + (12035 - 6686) * 0.30 + 6686 * 3.75 + 403 * 15.00) / 1_000_000
     assert rounded == pytest.approx(0.04238, abs=1e-5) and bands["bedrock_cold"] == pytest.approx(rounded, abs=1e-5)
     assert round(bands["low"], 4) == 0.0232 and round(bands["cold"], 4) == 0.0463 and round(bands["high"], 4) == 0.0836

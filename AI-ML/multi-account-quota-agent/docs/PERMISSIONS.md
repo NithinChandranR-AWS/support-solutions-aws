@@ -37,12 +37,12 @@ The role `AgentRole` of the agent function. Managed policies: `AWSLambdaBasicExe
 | `BedrockInvokeScanModel` | as `BedrockInvokeChatModel` | for the scan model id (`ProactiveModelId`, else `ModelId`) | none | Call the scan and event model. |
 | `BedrockInvokeScanModelRouted` | as `BedrockInvokeChatModelRouted` | for the scan model id | as above | As above, for the scan model. |
 | `BedrockGuardrail` | `bedrock:ApplyGuardrail`, `GetGuardrail` | the guardrail of the stack | none | Apply the guardrail (content filters and sensitive-information rules). |
-| `AssumeSpokeRoles` | `sts:AssumeRole`, `sts:TagSession` | `arn:aws:iam::*:role/ServiceQuotaAgentSpokeRole`, or one ARN per id of `AllowedSpokeAccountIds` | none | Read other accounts. When `AllowedOrganizationIds` is set the role-name wildcard applies and Multi-Account Quota Agent enforces both allow-lists (see below). |
-| `AssumeOrgReaderRole` | `sts:AssumeRole`, `sts:TagSession` | `arn:aws:iam::*:role/ServiceQuotaAgentOrgReaderRole` | none | Assume the organization reader role. Exists only when `AllowedOrganizationIds` is set (separate managed policy). |
+| `AssumeSpokeRoles` | `sts:AssumeRole`, `sts:TagSession` | `arn:aws:iam::*:role/MultiAccountQuotaAgentSpokeRole`, or one ARN per id of `AllowedSpokeAccountIds` | none | Read other accounts. When `AllowedOrganizationIds` is set the role-name wildcard applies and Multi-Account Quota Agent enforces both allow-lists (see below). |
+| `AssumeOrgReaderRole` | `sts:AssumeRole`, `sts:TagSession` | `arn:aws:iam::*:role/MultiAccountQuotaAgentOrgReaderRole` | none | Assume the organization reader role. Exists only when `AllowedOrganizationIds` is set (separate managed policy). |
 | `OrganizationsReadInHubAccount` | `organizations:DescribeOrganization`, `ListRoots`, `ListOrganizationalUnitsForParent`, `DescribeOrganizationalUnit`, `ListAccounts`, `ListAccountsForParent` | `*` | none | Hub-direct discovery when the hub is the management account or a delegated administrator. Exists only when `AllowedOrganizationIds` is set. Whether these actions support resource-level scoping is not verified, so the resource is `*` as in the AWS example. |
-| `ReadStackParameters` | `ssm:GetParameter` | parameters under `/service-quota-agent/<stack>/` | none | Read the external ids. |
+| `ReadStackParameters` | `ssm:GetParameter` | parameters under `/multi-account-quota-agent/<stack>/` | none | Read the external ids. |
 | `DecryptStackParametersThroughSsm` | `kms:Decrypt` | keys of the account in the stack Region | `kms:ViaService` = `ssm.<Region>.amazonaws.com` | Decrypt SecureString parameters only through SSM. |
-| `ManageAccountParameters` | `ssm:PutParameter`, `DeleteParameter` | parameters under `/service-quota-agent/<stack>/accounts/` | none | Store and delete the external id of an account or an organization. |
+| `ManageAccountParameters` | `ssm:PutParameter`, `DeleteParameter` | parameters under `/multi-account-quota-agent/<stack>/accounts/` | none | Store and delete the external id of an account or an organization. |
 | `EncryptAccountParametersThroughSsm` | `kms:Encrypt`, `GenerateDataKey` | keys of the account in the stack Region | `kms:ViaService` = `ssm.<Region>.amazonaws.com` | Encrypt those parameters. |
 | `StartFleetScan` | `lambda:InvokeFunction` | the scanner function | none | `POST /fleet/scan` starts the scanner. |
 | `StartOrganizationSync` | `lambda:InvokeFunction` | the OrgSync function | none | `POST /organizations/{org_id}/sync` starts the sync. |
@@ -56,7 +56,7 @@ Also attached without a statement id: publish to the alert topic, and the use of
 
 **Why the managed policies.** The Bedrock statements are derived from the two parameter values without parsing them, and the organization statements are separate managed policies attached only when organizations are enabled, so the inline policy of the role stays below 7,000 characters in a template test (below 8,500 with 25 account ids expanded), and each managed policy below 5,000 characters. IAM limits the inline policies of a role to 10,240 characters together ([IAM quotas](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_iam-quotas.html)).
 
-**Organizations and the allow-lists.** An organization id cannot be written into an IAM resource ARN. With `AllowedOrganizationIds` set, the hub roles may therefore assume the role name `ServiceQuotaAgentSpokeRole` in any account, and the agent itself enforces `AllowedOrganizationIds` and `AllowedSpokeAccountIds` at read time. With organizations listed, `AllowedSpokeAccountIds` is enforced by Multi-Account Quota Agent, not by IAM. Keep the trust policy of each spoke role as the boundary.
+**Organizations and the allow-lists.** An organization id cannot be written into an IAM resource ARN. With `AllowedOrganizationIds` set, the hub roles may therefore assume the role name `MultiAccountQuotaAgentSpokeRole` in any account, and the agent itself enforces `AllowedOrganizationIds` and `AllowedSpokeAccountIds` at read time. With organizations listed, `AllowedSpokeAccountIds` is enforced by Multi-Account Quota Agent, not by IAM. Keep the trust policy of each spoke role as the boundary.
 
 ## Hub scanner role
 
@@ -100,16 +100,16 @@ The Lambda roles publish through identity-based grants, which the Deny of non-TL
 
 ## Spoke role
 
-`spoke/service-quota-agent-spoke.template.yaml` creates one role, `ServiceQuotaAgentSpokeRole`. Its trust policy has two statements:
+`spoke/multi-account-quota-agent-spoke.template.yaml` creates one role, `MultiAccountQuotaAgentSpokeRole`. Its trust policy has two statements:
 
 | Sid | Actions | Principal and conditions | Why |
 |---|---|---|---|
 | `AssumeWithExternalId` | `sts:AssumeRole` | The exact hub agent role ARN and, when you pass it, the hub scanner role ARN. `sts:ExternalId` must equal the external id and `aws:PrincipalAccount` the hub account. | Only the two hub roles, with the external id of the registration, can assume the role. |
-| `AllowServiceQuotaAgentSessionTags` | `sts:TagSession` | The same principals. `aws:PrincipalAccount` must equal the hub account and the tag keys must be `qs-actor` and `qs-correlation`. | Name the Multi-Account Quota Agent user in the CloudTrail of the spoke. The statement has no external id condition because STS evaluates that key only for `AssumeRole`. |
+| `AllowMultiAccountQuotaAgentSessionTags` | `sts:TagSession` | The same principals. `aws:PrincipalAccount` must equal the hub account and the tag keys must be `qs-actor` and `qs-correlation`. | Name the Multi-Account Quota Agent user in the CloudTrail of the spoke. The statement has no external id condition because STS evaluates that key only for `AssumeRole`. |
 
-The fleet variant (`TrustMode=PrincipalArnCondition`, used by the organization template) changes the principal of both statements to the root of the hub account and requires the hub role ARNs through `ArnEquals` on `aws:PrincipalArn`. This is designed to keep working when a hub role is re-created, because AWS converts an exact role ARN in `Principal` to a role id when the policy is saved and does not convert ARNs in condition keys ([principal](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_principal.html)); re-creating a hub role was not tested. This shape is covered by an offline evaluator and was checked on AWS in part on 2026-10-13 ([ORGANIZATIONS.md](ORGANIZATIONS.md), Security notes, says what ran).
+The fleet variant (`TrustMode=PrincipalArnCondition`, used by the organization template) changes the principal of both statements to the root of the hub account and requires the hub role ARNs through `ArnEquals` on `aws:PrincipalArn`. This is designed to keep working when a hub role is re-created, because AWS converts an exact role ARN in `Principal` to a role id when the policy is saved and does not convert ARNs in condition keys ([principal](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_principal.html)); re-creating a hub role was not tested. This shape is covered by an offline evaluator and was checked on AWS in part ([ORGANIZATIONS.md](ORGANIZATIONS.md), Security notes, says what ran).
 
-Permissions of the role (inline policy `ServiceQuotaAgentReadOnly`):
+Permissions of the role (inline policy `MultiAccountQuotaAgentReadOnly`):
 
 | Sid | Actions | Resources | Why |
 |---|---|---|---|
@@ -123,7 +123,7 @@ Permissions of the role (inline policy `ServiceQuotaAgentReadOnly`):
 
 ## Organization reader role
 
-`spoke/service-quota-agent-org-onboarding.template.yaml` creates `ServiceQuotaAgentOrgReaderRole` in the account where you deploy it. Its trust policy is the fleet variant above, with the same two statements (`AssumeWithExternalId`, `AllowServiceQuotaAgentSessionTags`). Its inline policy `ServiceQuotaAgentOrganizationsRead`:
+`spoke/multi-account-quota-agent-org-onboarding.template.yaml` creates `MultiAccountQuotaAgentOrgReaderRole` in the account where you deploy it. Its trust policy is the fleet variant above, with the same two statements (`AssumeWithExternalId`, `AllowMultiAccountQuotaAgentSessionTags`). Its inline policy `MultiAccountQuotaAgentOrganizationsRead`:
 
 | Sid | Actions | Resources | Why |
 |---|---|---|---|
@@ -133,7 +133,7 @@ The account that holds this role, and so anyone who can assume it through the hu
 
 ## StackSet service-managed roles
 
-The onboarding stack creates a service-managed StackSet. With service-managed permissions CloudFormation creates the roles it needs itself: a service-linked role in the management account (activating trusted access created `AWSServiceRoleForCloudFormationStackSetsOrgAdmin` there on 2026-10-13) and the roles it needs in the target accounts, which you do not define. These roles are created by CloudFormation and are outside this solution's templates ([StackSets and Organizations](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/stacksets-orgs-activate-trusted-access.html)). The StackSet deploys the spoke template with `CAPABILITY_NAMED_IAM`, so the person who creates the onboarding stack acknowledges that capability.
+The onboarding stack creates a service-managed StackSet. With service-managed permissions CloudFormation creates the roles it needs itself: a service-linked role in the management account (activating trusted access created `AWSServiceRoleForCloudFormationStackSetsOrgAdmin` there) and the roles it needs in the target accounts, which you do not define. These roles are created by CloudFormation and are outside this solution's templates ([StackSets and Organizations](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/stacksets-orgs-activate-trusted-access.html)). The StackSet deploys the spoke template with `CAPABILITY_NAMED_IAM`, so the person who creates the onboarding stack acknowledges that capability.
 
 ## Amazon Bedrock statements by id shape
 
@@ -143,6 +143,6 @@ The onboarding stack creates a service-managed StackSet. With service-managed pe
 | A geography profile id, for example `eu.anthropic.claude-sonnet-4-6` | The profile ARN in `BedrockInvokeChatModel` and `BedrockInvokeScanModel`, and the foundation models in the destination Regions through `BedrockInvokeChatModelRouted` and `BedrockInvokeScanModelRouted` with the `bedrock:InferenceProfileArn` condition. AWS requires permission on the profile and on the foundation models in every destination Region ([geographic cross-Region inference](https://docs.aws.amazon.com/bedrock/latest/userguide/geographic-cross-region-inference.html)). |
 | A global profile id, for example `global.anthropic.claude-sonnet-4-6` | The same, plus the Region-less foundation-model ARN `arn:aws:bedrock:::foundation-model/*` that a global profile needs ([global cross-Region inference](https://docs.aws.amazon.com/bedrock/latest/userguide/global-cross-region-inference.html)). |
 
-The condition key `bedrock:InferenceProfileArn` is populated when the foundation model is evaluated, not when the profile is. The account field is a wildcard because AWS pages print the ARN of a system-defined profile both with an account id and with an empty account field, and one `*` matches both without widening the statement beyond one profile id. On 2026-10-13 Amazon Bedrock printed the ARN of the default global profile with the account id in five Regions, a policy simulation of `verify_deployment.py` accepted both forms of the profile ARN for the hub roles, and the model probe of the script made a real call with a tool that succeeded on a deployed stack with the default model in us-east-1. IAM does not report which form it evaluated in a real call, so the statements allow both. Inference profile ARNs and application inference profiles are not supported ([MODELS.md](MODELS.md)).
+The condition key `bedrock:InferenceProfileArn` is populated when the foundation model is evaluated, not when the profile is. The account field is a wildcard because AWS pages print the ARN of a system-defined profile both with an account id and with an empty account field, and one `*` matches both without widening the statement beyond one profile id. Amazon Bedrock printed the ARN of the default global profile with the account id in five Regions, a policy simulation of `verify_deployment.py` accepted both forms of the profile ARN for the hub roles, and the model probe of the script made a real call with a tool that succeeded on a deployed stack with the default model in us-east-1. IAM does not report which form it evaluated in a real call, so the statements allow both. Inference profile ARNs and application inference profiles are not supported ([MODELS.md](MODELS.md)).
 
 The statement ids are derived from `ModelId` and `ProactiveModelId` only; the template never parses an id.

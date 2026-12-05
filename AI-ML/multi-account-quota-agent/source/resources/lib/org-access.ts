@@ -9,7 +9,7 @@ import { Construct } from "constructs";
  * The only role name the hub may assume for organization discovery. The hub IAM allows this one name, so a different name
  * could only break every discovery; the onboarding template creates the role under it.
  */
-export const ORG_READER_ROLE_NAME = "ServiceQuotaAgentOrgReaderRole";
+export const ORG_READER_ROLE_NAME = "MultiAccountQuotaAgentOrgReaderRole";
 
 /**
  * Read-only AWS Organizations actions of the hub and of the reader role, exactly the six operations accounts/org_discovery.py calls

@@ -50,8 +50,8 @@
   "measured": {
     "note": "Token and duration totals read by scripts/measure_cost.py from CloudWatch (AWS/Bedrock) and the agent's Lambda REPORT lines; the dollar figures are computed from these totals and the prices in this file.",
     "default_build": {
-      "label": "Default build (version 1.1.0), a stack deployed on 2026-10-14, global inference profile, prompt caching on, warm cache, five demo questions in one session",
-      "stack": "A stack deployed in us-west-2 on 2026-10-14 from the default build of version 1.1.0; the questions selected the hub account only. After that deployment the agent code changed only in comments, the version string, a printed command, a greeting and one sentence of a tool description; the system prompt did not change.",
+      "label": "Default build, a stack deployed on 2026-10-14 before the 1.0.0 release, global inference profile, prompt caching on, warm cache, five demo questions in one session",
+      "stack": "A stack deployed in us-west-2 on 2026-10-14 from the default build of the code as it stood before the 1.0.0 release; the questions selected the hub account only. After that deployment the agent code changed, including the name of the solution in the system prompt, and the five questions were not asked again on the released code.",
       "window": "2026-10-15 08:11 to 08:13 UTC",
       "asked": "2026-10-15 08:11:32 to 08:12:17 UTC",
       "model_id": "global.anthropic.claude-sonnet-4-6",
@@ -131,7 +131,7 @@
   },
   "fixed": {
     "read": "2026-10-09",
-    "basis": "Counted from the template that `cdk synth` produces for this build (version 1.1.0, default parameter values, organization onboarding off), priced at us-east-1 list prices, 30-day month, no free tier. Idle stack plus its scheduled work; per-question cost is separate.",
+    "basis": "Counted from the template that `cdk synth` produces for this build (version 1.0.0, default parameter values, organization onboarding off), priced at us-east-1 list prices, 30-day month, no free tier. Idle stack plus its scheduled work; per-question cost is separate.",
     "template_counts": {
       "kms_keys": 3,
       "cloudwatch_alarms": 16,
@@ -310,7 +310,7 @@
         "unit_price_usd": 1.66667e-05,
         "monthly_usd": 0.24,
         "kind": "assumed",
-        "basis": "240 runs x 60 s assumed duration x 1.0 GB. One scanner invoke for one account in one Region was recorded once at 19 seconds of duration (a cold start, LIVE-25, 2026-10-15); 60 s is kept as a conservative assumed figure for a larger default scope. Replace it with the scanner's Duration metric after a day. Service Quotas ListServiceQuotas and the other read APIs the scan uses have no charge.",
+        "basis": "240 runs x 60 s assumed duration x 1.0 GB. One scanner invoke for one account in one Region was recorded once at 19 seconds of duration (a cold start, on the stack of measured.default_build); 60 s is kept as a conservative assumed figure for a larger default scope. Replace it with the scanner's Duration metric after a day. Service Quotas ListServiceQuotas and the other read APIs the scan uses have no charge.",
         "free_tier_usd": 0.24,
         "free_tier_note": "400,000 GB-seconds and 1,000,000 requests per month are free.",
         "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSLambda/current/us-east-1/index.json (Lambda-GB-Second tier 1, publication 2026-10-01)",
@@ -352,7 +352,7 @@
         "unit_price_usd": 0.45,
         "monthly_usd": 0.045,
         "kind": "assumed",
-        "basis": "2 on-demand tables, no base fee. 0.25 USD per GB-month storage plus 0.20 USD per GB-month point-in-time recovery, which both tables have (the state table since version 1.1.0), at an assumed 0.1 GB in total. Request charges at demo volume are below 0.01 USD.",
+        "basis": "2 on-demand tables, no base fee. 0.25 USD per GB-month storage plus 0.20 USD per GB-month point-in-time recovery, which both tables have (the state table since the organization and workload features), at an assumed 0.1 GB in total. Request charges at demo volume are below 0.01 USD.",
         "free_tier_usd": 0.025,
         "free_tier_note": "First 25 GB of storage per month are free.",
         "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonDynamoDB/current/us-east-1/index.json (TimedStorage-ByteHrs, TimedPITRStorage-ByteHrs, publication 2026-09-11)",

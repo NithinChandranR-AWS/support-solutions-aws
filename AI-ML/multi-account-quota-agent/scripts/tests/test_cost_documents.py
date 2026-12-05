@@ -1,10 +1,11 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: MIT-0
 
-"""The cost documents quote the data file scripts/pricing.json, never a figure typed by hand.
+"""The cost document quotes the data file scripts/pricing.json, never a figure typed by hand.
 
-The estimate is found at docs/COST_ESTIMATE.md. The model-class table of section 9.2 and the scale table of section 10 are compared
-with what ``measure_cost.py`` prints; no price is invented for a model the data file does not hold.
+The estimate is found at docs/COST_ESTIMATE.md; sections 12 to 15 of it carry the method behind the figures. The model-class table of
+section 9.2 and the scale table of section 10 are compared with what ``measure_cost.py`` prints; no price is invented for a model the
+data file does not hold.
 """
 
 import json
@@ -15,7 +16,7 @@ from pathlib import Path
 import pytest
 
 import measure_cost as mc
-from docs_support import SRC, is_development_tree, module_constants, published_documents, section
+from docs_support import SRC, module_constants, published_documents, section
 
 REPO = Path(os.environ.get("QS_REPO_ROOT", Path(__file__).resolve().parents[2]))
 ESTIMATE = "docs/COST_ESTIMATE.md"
@@ -26,12 +27,20 @@ def read(relative: str) -> str:
     return (REPO / (ESTIMATE if relative == "COST_ESTIMATE.md" else relative)).read_text(encoding="utf-8")
 
 
+def require(relative: str) -> str:
+    """The same, with a failure that names the document when this tree does not hold it."""
+    path = REPO / (ESTIMATE if relative == "COST_ESTIMATE.md" else relative)
+    if not path.exists():
+        pytest.fail(f"{relative} is missing from this tree")
+    return path.read_text(encoding="utf-8")
+
+
 def fixed_data() -> dict:
     return json.loads((REPO / "scripts/pricing.json").read_text(encoding="utf-8"))["fixed"]
 
 
 def stack_schedule_default() -> str:
-    source = (REPO / "source/resources/lib/service-quota-agent-parameters.ts").read_text(encoding="utf-8")
+    source = (REPO / "source/resources/lib/multi-account-quota-agent-parameters.ts").read_text(encoding="utf-8")
     return re.search(r'text\("FleetScanSchedule",.*?default:\s*"([^"]+)"', source, re.S).group(1)
 
 
@@ -41,17 +50,16 @@ def test_cost_documents_quote_the_fixed_total_and_the_free_tier_total_of_the_dat
     pricing = mc.load_pricing()
     total = mc.fixed_monthly_usd(pricing)
     with_free_tier = mc.fixed_monthly_usd(pricing, free_tier=True)
-    for document in ("COST_ESTIMATE.md", "docs/COST.md"):
-        text = read(document)
-        assert f"{total:.2f}" in text, document
-        assert f"{with_free_tier:.2f}" in text, document
+    text = read("COST_ESTIMATE.md")
+    assert f"{total:.2f}" in text
+    assert f"{with_free_tier:.2f}" in text
     split = mc.fixed_monthly_by_kind(pricing)
-    assert f"{split['template']:.2f}" in read("docs/COST.md") and f"{split['assumed']:.2f}" in read("docs/COST.md")
+    assert f"{split['template']:.2f}" in text and f"{split['assumed']:.2f}" in text
 
 
 def test_no_cost_document_tells_the_history_of_an_earlier_build():
     """The published documents state the present figures; the total of an earlier build and its poller are not part of them."""
-    for document in ("COST_ESTIMATE.md", "docs/COST.md", "README.md", "docs/OPERATIONS.md", "docs/MODELS.md", "docs/DEMO.md", "scripts/README.md"):
+    for document in ("COST_ESTIMATE.md", "README.md", "docs/OPERATIONS.md", "docs/MODELS.md", "scripts/README.md"):
         text = read(document)
         assert "21.59" not in text, document
         assert not re.search(r"first build|earlier build|history, removed|\(history\)|current build", text, re.I), (document, re.search(r"first build|earlier build|history, removed|\(history\)|current build", text, re.I).group(0))
@@ -85,11 +93,8 @@ def test_the_fleet_scan_default_is_the_same_in_the_stack_the_data_file_and_the_d
     default = stack_schedule_default()
     assert default == "rate(3 hours)"
     assert fixed_data()["schedule"]["fleet_scan_schedule"] == default
-    readme = read("README.md")
-    if is_development_tree():
-        assert f"default `{default}`" in readme
-    else:   # the generated README carries the default in its parameter table
-        assert re.search(rf"`FleetScanSchedule`[^\n]*`{re.escape(default)}`", readme)
+    readme = read("README.md")                  # the parameter table of the README carries the default
+    assert re.search(rf"`FleetScanSchedule`[^\n]*`{re.escape(default)}`", readme)
     operations_row = next(line for line in read("docs/OPERATIONS.md").splitlines() if "`FleetScanSchedule`, `FLEET_SCAN_MODEL_MAX_PER_DAY`" in line)
     assert f"`{default}`" in operations_row
     assert f"FleetScanSchedule={default}" in read("COST_ESTIMATE.md")
@@ -107,7 +112,7 @@ def test_the_schedule_table_in_the_estimate_equals_the_data_file():
 
 
 def test_no_document_still_calls_the_fleet_scan_hourly_or_quotes_the_old_totals():
-    for document in ("README.md", "COST_ESTIMATE.md", "docs/COST.md", "docs/OPERATIONS.md", "docs/SERVICES.md", "docs/DEMO.md", "scripts/README.md"):
+    for document in ("README.md", "COST_ESTIMATE.md", "docs/OPERATIONS.md", "docs/SERVICES.md", "scripts/README.md"):
         text = read(document)
         assert not re.search(r"hourly (fleet )?scan|every hour by default|720 (scans|runs|times)|runs hourly", text, re.I), document
         assert "29.84" not in text and "22.98" not in text, document
@@ -118,15 +123,15 @@ def test_cost_documents_quote_the_per_answer_figures_of_the_recorded_measurement
     import measure_cost as mc
 
     bands = mc.answer_cost_bands(mc.load_pricing())
-    # The figures of the measurement of 2026-10-15 (stack deployed from the default build of version 1.1.0 on 2026-10-14), pinned: Bedrock, Bedrock plus Lambda, all in warm, cold, high.
+    # The figures of the recorded measurement (a stack deployed from the default build of the code as it stood before this release), pinned:
+    # Bedrock, Bedrock plus Lambda, all in warm, cold, high.
     assert [f"{bands[name]:.4f}" for name in ("bedrock_low", "measured", "low", "cold", "high")] == ["0.0193", "0.0194", "0.0232", "0.0463", "0.0836"]
     assert (f"{bands['lambda']:.6f}", f"{bands['guardrail']:.4f}") == ("0.000106", "0.0038")
-    for document in ("COST_ESTIMATE.md", "docs/COST.md"):
-        text = read(document)
-        for name in ("bedrock_low", "measured", "low", "cold", "high"):
-            assert f"{bands[name]:.4f}" in text, (document, name)
-        assert f"{bands['lambda']:.6f}" in text, document
-        assert f"{bands['guardrail']:.4f}" in text, document
+    text = read("COST_ESTIMATE.md")
+    for name in ("bedrock_low", "measured", "low", "cold", "high"):
+        assert f"{bands[name]:.4f}" in text, name
+    assert f"{bands['lambda']:.6f}" in text
+    assert f"{bands['guardrail']:.4f}" in text
 
 
 def test_the_cold_cache_figure_is_the_prefix_written_instead_of_read_and_the_one_measured_cold_question_is_the_cross_check():
@@ -150,26 +155,39 @@ def test_the_cold_cache_figure_is_the_prefix_written_instead_of_read_and_the_one
     assert prefix in row and f"| {cold} USD all in |" in row and row.rstrip().endswith("| modelled |"), row
     measured_row = next(line for line in estimate.splitlines() if line.startswith("| First question after more than five quiet minutes"))
     assert f"| {measured_cold} USD all in (" in measured_row and measured_row.rstrip().endswith("| measured |"), measured_row
-    assert prefix in read("docs/COST.md") and cold in read("docs/COST.md") and measured_cold in read("docs/COST.md")
-    assert f"{bands['cold']:.3f}" in read("docs/DEMO.md"), "docs/DEMO.md does not quote the cold question to three decimals"
-    assert f"{check['all_in']:.3f}" in read("docs/DEMO.md"), "docs/DEMO.md does not quote the measured cold question to three decimals"
+    method = section(estimate, "13. How per-question cost was measured")
+    assert method is not None, "the estimate has no section '## 13. How per-question cost was measured'"
+    assert prefix in method and cold in method and measured_cold in method
+    assert f"{bands['cold']:.3f}" in estimate, "the estimate does not quote the cold question to three decimals"
+    assert f"{check['all_in']:.3f}" in estimate, "the estimate does not quote the measured cold question to three decimals"
     # A cold write averaged over five questions (1,017 tokens, 0.0261 USD) is not the cost of one cold question: no published document may quote it.
     for path in published_documents():
         text = path.read_text(encoding="utf-8")
         assert "1,017" not in text and not re.search(r"(?<![\d.])0\.026(?:1)?(?!\d)", text), path.name
 
 
-def test_no_published_document_says_that_the_measurement_predates_the_final_code():
-    """The per-answer figures were measured on a stack deployed from the default build of version 1.1.0 on 2026-10-14. The documents state those conditions and
-    keep no caveat that the measurement came from an older build or was not repeated."""
-    caveat = re.compile(r"measurement was not repeated|questions were not repeated|not repeated on the final code|built before the last changes to the (?:system )?prompt"
-                        r"|from before the last prompt", re.I)
+def test_the_documents_say_that_the_measurement_ran_on_a_build_older_than_this_release():
+    """The per-answer figures were measured on 2026-10-15 on a stack deployed on 2026-10-14, from the code as it stood before the 1.0.0
+    release; the rename changed the solution name in the system prompt afterwards. Section 3 of the estimate dates that stack and that
+    window once and says the build predates the release; every other section points at section 3 instead of repeating the dates. No
+    document may claim the measurement was taken on the released build or that the prompt was untouched."""
+    false_claim = re.compile(r"the system prompt did not change|changed (?:after that deployment )?only in comments"
+                             r"|default build of version 1\.0\.0|default build \(version 1\.0\.0\)|default build, version 1\.0\.0"
+                             r"|us-west-2 \(version 1\.0\.0\)", re.I)
     for path in published_documents():
-        found = caveat.search(re.sub(r"\s+", " ", path.read_text(encoding="utf-8")))       # the documents wrap their lines
+        found = false_claim.search(re.sub(r"\s+", " ", path.read_text(encoding="utf-8")))     # the documents wrap their lines
         assert not found, (path.name, found and found.group(0))
-    estimate, guide = (re.sub(r"\s+", " ", read(name)) for name in ("COST_ESTIMATE.md", "docs/COST.md"))     # the documents wrap their lines
-    assert "stack deployed on 2026-10-14 in us-west-2 (version 1.1.0)" in estimate and "the system prompt did not change" in estimate
-    assert "stack deployed on 2026-10-14 in us-west-2" in guide and "the system prompt did not change" in guide
+    estimate = re.sub(r"\s+", " ", read("COST_ESTIMATE.md"))        # the document wraps its lines
+    assert "stack deployed on 2026-10-14 in us-west-2, before this release (version 1.0.0)" in estimate, \
+        "section 3 no longer says that the measured stack predates this release"
+    assert "the agent code changed after it, including the name of the solution in the system prompt" in estimate \
+        and "the five questions were not asked again on the released code" in estimate, \
+        "section 3 no longer says what changed after the measured deployment"
+    assert "on the stack of section 3 in us-west-2 whose questions selected the hub account only" in estimate, \
+        "section 12 no longer states the conditions of the measurement"
+    # Section 3 is the one place that dates the measurement; no other section repeats a run date.
+    dated = [line for line in read("COST_ESTIMATE.md").splitlines() if re.search(r"(?:Measured|measured|deployed|scans?|turn|profile) on 20\d\d-\d\d-\d\d", line)]
+    assert dated == ["Measured on 2026-10-15 between 08:11 and 08:13 UTC on a stack deployed on 2026-10-14 in us-west-2, before this release (version 1.0.0):"], dated
 
 
 def test_the_scan_call_tokens_are_a_ceiling_and_the_documents_state_the_bounds_of_the_code():
@@ -179,24 +197,25 @@ def test_the_scan_call_tokens_are_a_ceiling_and_the_documents_state_the_bounds_o
     constants = module_constants("fleet/summary.py", "agent/model_capabilities.py")
     findings, output = constants["MAX_FINDINGS_IN_PROMPT"], constants["SCAN_MAX_OUTPUT_TOKENS"]
     assert output < 1_000, "the answer cap of the scan call is no longer below the 1,000 output tokens that the estimate prices"
-    body = section(read("COST_ESTIMATE.md"), "9.3 The scan summary call (Assumed)", 3)
-    assert body is not None
-    for text in (body, read("docs/COST.md")):
+    estimate = read("COST_ESTIMATE.md")
+    body = section(estimate, "9.3 The scan summary call (Assumed)", 3)
+    scan = section(estimate, "13.2 The scheduled fleet scan", 3)
+    assert body is not None and scan is not None
+    for text in (body, scan):
         assert "ceiling" in text and f"at most {findings} findings" in text and f"{output} tokens" in text
     item = next(i for i in fixed_data()["items"] if i["id"] == "fleet_scan_model_ceiling")
     assert "ceiling" in item["basis"] and f"at most {findings} findings" in item["basis"] and f"{output} tokens" in item["basis"]
 
 
 def test_the_query_counts_of_the_two_recorded_scans_are_quoted_alike_in_the_documents_and_the_data_file():
-    """The audit record of a scan carries metric_queries; the two single scans of 2026-10-13 recorded 421 and 2,949, which the 1,200 assumed figure lies between."""
+    """The audit record of a scan carries metric_queries; the two single scans recorded 421 and 2,949, which the 1,200 assumed figure lies between."""
     basis = next(i for i in fixed_data()["items"] if i["id"] == "fleet_scan_cloudwatch_reads")["basis"]
     assert fixed_data()["schedule"]["usage_metric_queries_per_scan"] == 1200
     assert 421 < 1200 < 2949 / 2
-    for name, text in (("COST_ESTIMATE.md", read("COST_ESTIMATE.md")), ("docs/COST.md", read("docs/COST.md")), ("pricing.json", basis)):
+    for name, text in (("COST_ESTIMATE.md", read("COST_ESTIMATE.md")), ("pricing.json", basis)):
         assert "421" in text and "2,949" in text, name
         assert not re.search(r"(?:publish a usage metric|among the 23 default services) was not measured", re.sub(r"\s+", " ", text)), name
-    for name in ("COST_ESTIMATE.md", "docs/COST.md"):
-        assert "`metric_queries`" in read(name), f"{name} does not name the field metric_queries of the scan record"
+    assert "`metric_queries`" in read("COST_ESTIMATE.md"), "COST_ESTIMATE.md does not name the field metric_queries of the scan record"
 
 
 def test_the_session_sentence_of_the_estimate_follows_the_low_case():
@@ -209,14 +228,12 @@ def test_the_session_sentence_of_the_estimate_follows_the_low_case():
 
 
 def test_the_default_models_answer_is_the_measured_one_and_the_documents_say_so():
-    """The default model is the one that was measured (2026-10-15, warm cache): its row is labelled Measured, the other rows Modelled."""
+    """The default model is the one that was measured (warm cache): its row is labelled Measured, the other rows Modelled."""
     pricing = mc.load_pricing()
     default = mc.answer_cost_for_model(pricing)
     assert pricing["measured"][mc.PRIMARY_BUILD]["model_id"] == mc.DEFAULT_MODEL_ID
-    for document in ("COST_ESTIMATE.md", "docs/COST.md"):
-        text = read(document)
-        assert f"{default['bedrock']:.4f}" in text, document
     estimate = read("COST_ESTIMATE.md")
+    assert f"{default['bedrock']:.4f}" in estimate
     assert f"{default['all_in']:.4f}" in estimate
     table = between(estimate, MODEL_CLASS_MARKERS)
     row = next(line for line in table.splitlines() if "(the default)" in line)
@@ -256,7 +273,7 @@ def test_the_token_cap_sentences_use_the_current_profile():
     tokens = sum(round(profile[k]) for k in ("input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens"))   # the sum of the numbers the documents print
     questions = round(1_500_000 / tokens)
     assert questions == 96 and f"{tokens:,}" == "15,656"
-    for document in ("docs/OPERATIONS.md", "docs/COST.md", "docs/DEMO.md"):
+    for document in ("docs/OPERATIONS.md", "COST_ESTIMATE.md"):
         text = read(document)
         assert f"about {questions} questions" in text, document
         assert f"{tokens:,} tokens" in text, document
@@ -265,25 +282,57 @@ def test_the_token_cap_sentences_use_the_current_profile():
         assert "17,300" not in text and "about 87" not in text, document
 
 
+# Every published document that quotes how long a 1,000-account fleet takes to cover.
+COVERAGE_DOCUMENTS = ("COST_ESTIMATE.md", "docs/WORKLOADS.md", "docs/ORGANIZATIONS.md", "README.md", "docs/ARCHITECTURE.md",
+                      "docs/IMPLEMENTATION_GUIDE.md")
+# A run count next to the hours it takes: "8 runs, 24 hours", "8 runs (24 hours at ...", "23 runs\n(about 70 hours)".
+RUNS_AND_HOURS = re.compile(r"(\d[\d,]*) runs?[\s,(]*(?:about\s+)?(\d[\d,]*) hours")
+# Any other run count of prose, so that a figure no formula produces cannot hide by standing away from an hours figure. The
+# lookahead keeps "section 4 runs it after the install" out: there "runs" is a verb.
+RUN_COUNT = re.compile(r"(\d[\d,]*) runs?(?=\s*[,.;:)]|\s*\(|\s+a month|\s+of a month|\s+about)")
+
+
+def _count(figure: str) -> int:
+    return int(figure.replace(",", ""))
+
+
 def test_coverage_time_is_given_with_the_formula_the_regions_and_the_cost_cap_as_a_curve():
     """Runs and hours follow from the 3,000-unit run capacity and the unit account x Region x service; the 376 USD cap is shown as a curve."""
     import math
 
     pricing = mc.load_pricing()
-    tasks = pricing["scale"]["assumed"]["tasks_per_run"]
-    services = pricing["scale"]["assumed"]["default_services"]
-    one_region_runs = math.ceil(1000 * 1 * services / tasks)
-    three_region_units = 1000 * 3 * services
-    three_region_runs_low, per_run_accounts = math.ceil(three_region_units / tasks), tasks // (3 * services)
-    three_region_runs_high = math.ceil(1000 / per_run_accounts)
-    assert (one_region_runs, three_region_runs_low, three_region_runs_high) == (8, 23, 24)
+    assumed = pricing["scale"]["assumed"]
+    tasks, services = assumed["tasks_per_run"], assumed["default_services"]
+    # The capacity figure the documents quote is the one measure_cost.py computes and prints for the same fleet.
+    one_region_runs = mc.scale_estimate(pricing, 1000, 1)["runs_to_cover_the_fleet"]
+    three_region_runs = mc.scale_estimate(pricing, 1000, 3)["runs_to_cover_the_fleet"]
+    assert (one_region_runs, three_region_runs) == (math.ceil(1000 * 1 * services / tasks), math.ceil(1000 * 3 * services / tasks))
+    assert (one_region_runs, three_region_runs) == (8, 23)
     interval_hours = 3
-    assert one_region_runs * interval_hours == 24 and round(three_region_runs_low * interval_hours, -1) == 70
+    assert one_region_runs * interval_hours == 24 and round(three_region_runs * interval_hours, -1) == 70
+    # The operational figure of the same fleet: the cursor moves by whole accounts, and the hub account is read first in every run
+    # and sits outside the rotation (``_rotate`` of src/fleet/scanner.py), so a run covers one fewer of the others and a fleet of
+    # 1,000 is covered in ceil((1,000 - 1) / (accounts a run - 1)) runs, the rotation formula of docs/WORKLOADS.md.
+    accounts_per_run = tasks // (3 * services)
+    rotation_runs = math.ceil((1000 - 1) / (accounts_per_run - 1))
+    assert (accounts_per_run, rotation_runs, rotation_runs * interval_hours) == (43, 24, 72)
+    # Both figures are published, each with its own hours; no document may carry a third.
+    pairs = {(one_region_runs, one_region_runs * interval_hours), (three_region_runs, 70), (rotation_runs, rotation_runs * interval_hours)}
+    both = {(three_region_runs, 70), (rotation_runs, rotation_runs * interval_hours)}
+    counts = {runs for runs, _ in pairs} | {assumed["scans_per_month"]}
     capped = mc.scale_estimate(pricing, 1000, 1)["usd_capped_by_run_capacity"]
-    documents = {"COST_ESTIMATE.md": read("COST_ESTIMATE.md"), "docs/WORKLOADS.md": read("docs/WORKLOADS.md"), "docs/ORGANIZATIONS.md": read("docs/ORGANIZATIONS.md")}
-    for name, text in documents.items():
+    documents = {name: require(name) for name in COVERAGE_DOCUMENTS}
+    for name, document in documents.items():
+        text = re.sub(r"\s+", " ", document)        # the README wraps its lines, so a sentence of it spans two
         assert "accounts x Regions x services / 3,000" in text, f"{name} gives no formula for the runs that cover a fleet"
-        assert "23 to 24 runs" in text and "about 70 hours" in text, f"{name} omits the Regions: 1,000 accounts in three Regions need 23 to 24 runs, about 70 hours"
+        found = {(_count(runs), _count(hours)) for runs, hours in RUNS_AND_HOURS.findall(text)}
+        assert both <= found, (
+            f"{name} must give both figures for 1,000 accounts in three Regions: {three_region_runs} runs, about 70 hours from the "
+            f"capacity formula, and {rotation_runs} runs, about {rotation_runs * interval_hours} hours in the rotation; it gives {sorted(found)}")
+        assert found <= pairs, f"{name} states runs and hours that no formula produces: {sorted(found - pairs)}"
+        stated = {_count(runs) for runs in RUN_COUNT.findall(text)}
+        assert stated <= counts, f"{name} states a run count that no formula produces: {sorted(stated - counts)}"
+        assert "23 to 24 runs" not in text, f"{name} hedges the two figures into one range instead of giving each with its reason"
     estimate = documents["COST_ESTIMATE.md"]
     for seconds, figure in ((2, capped), (1, capped * 2), (0.5, capped * 4)):
         assert f"{int(figure + 0.5):,}" in estimate, f"the cost cap at {seconds} second(s) a unit is {int(figure + 0.5):,} USD and is not quoted"      # rounded, not truncated
@@ -385,12 +434,12 @@ def test_scale_constants_equal_code():
 
 
 def test_cost_estimate_anchors():
-    """The README builder reads these lines with regular expressions; the estimate must keep them."""
+    """The README quotes these lines and they are read with regular expressions; the estimate must keep them."""
     text = read("COST_ESTIMATE.md")
     assert re.search(r"All in, low case[^|]*\|\s*\*\*(\d\.\d+) USD\*\*", text), "the row 'All in, low case' with a bold USD figure is missing"
     assert re.search(r"\*\*Total at list price, no free tier\*\*[^\n]*?\*\*(\d+\.\d+)\*\*", text), "the bold 'Total at list price, no free tier' figure is missing"
     assert re.search(r"## 4\. Monthly totals.*?\n\| Questions per day.*?\n\n", text, re.S), "section 4 lacks the '| Questions per day' table"
-    # The README builder reads the same five facts (date, two times, version, number of questions): the words between "UTC" and "(version" may change.
+    # The README repeats the same five facts (date, two times, version, number of questions): the words between "UTC" and "(version" may change.
     assert re.search(r"Measured on \d{4}-\d{2}-\d{2} between \d\d:\d\d and \d\d:\d\d UTC\b.{0,200}?\(version [\d.]+\):\s+\d+ demo questions", text, re.S), \
         "the dated measurement sentence 'Measured on YYYY-MM-DD between HH:MM and HH:MM UTC on a deployed stack of the default build (version X.Y.Z): N demo questions' is missing"
     missing = [h for h in SECTION_HEADINGS if h not in text]

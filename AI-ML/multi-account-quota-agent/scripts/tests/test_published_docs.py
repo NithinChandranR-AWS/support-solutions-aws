@@ -3,9 +3,9 @@
 
 """The published documents are checked against the code, the catalog and the wording rules.
 
-Layout-agnostic: the repository is found from this file, or from QS_REPO_ROOT (point it at a published tree to check the README
-and docs/ARCHITECTURE.md as well). On the development tree the tests that need one of those files skip; on a published tree they fail
-when the file is missing. A document that is missing makes its tests fail with the name of the missing file.
+Layout-agnostic: the repository is found from this file, or from QS_REPO_ROOT (point it at a tree that holds the README
+and docs/ARCHITECTURE.md to check those as well). A document that is missing makes its tests fail with the name of
+the missing file.
 """
 
 import json
@@ -15,9 +15,8 @@ from pathlib import Path
 import pytest
 
 import doclint
-from docs_support import (AGENT, LIB, ROOT, SRC, backend_source, declared_parameters, docs_pages, generated_file, headings, is_development_tree,
-                          module_constants, png_size, published_documents, read, require_file, section, skip_on_development_tree, strip_code,
-                          table_rows)
+from docs_support import (AGENT, LIB, ROOT, SRC, backend_source, declared_parameters, docs_pages, headings, module_constants, png_size,
+                          published_documents, read, require_file, section, table_rows)
 
 LINK = re.compile(r"\]\((?!https?://|mailto:|#)([^)\s]+?)(?:#[^)]*)?\)")
 # A copy of this solution inside a larger repository (<Category>/<name>/) links to the policy files at the root of that repository.
@@ -67,13 +66,9 @@ def relative(path: Path) -> str:
 
 
 def test_every_doc_is_linked():
-    readme, architecture = generated_file("README.md"), generated_file("docs/ARCHITECTURE.md")
-    if readme is None and architecture is None:
-        pytest.skip("README.md and docs/ARCHITECTURE.md are not in the development tree; this check runs on a published tree (QS_REPO_ROOT)")
+    readme, architecture = require_file("README.md"), require_file("docs/ARCHITECTURE.md")
     linked = set()
     for name, text in (("README.md", readme), ("docs/ARCHITECTURE.md", architecture)):
-        if text is None:
-            continue
         for target in LINK.findall(text):
             linked.add((ROOT / name).parent.joinpath(target).resolve())
     unlinked = [relative(p) for p in docs_pages() if p.resolve() not in linked and p.name != "ARCHITECTURE.md"]
@@ -124,6 +119,41 @@ def test_style_rules():
     assert problems == [], "wording problems:\n  " + "\n  ".join(problems)
 
 
+BOX_ROW = re.compile(r"[|+]$")
+
+
+def _fenced_blocks(text: str):
+    """Every fenced block of a document, as the (line number, line) pairs between its fences."""
+    numbered = list(enumerate(text.splitlines(), 1))
+    fences = [number for number, line in numbered if line.lstrip().startswith("```")]
+    for opening, closing in zip(fences[0::2], fences[1::2]):
+        yield numbered[opening:closing - 1]
+
+
+def test_every_ascii_box_closes_at_the_same_column():
+    """A +-- drawing is read as a picture: a renamed label inside a box must not push its right edge out of line."""
+    boxes, problems = 0, []
+    for path in published_documents():
+        for block in _fenced_blocks(path.read_text(encoding="utf-8")):
+            if not any("+--" in line for _, line in block):
+                continue
+            group: list = []
+            for number, line in list(block) + [(0, "")]:
+                if line.strip() and BOX_ROW.search(line.rstrip()):
+                    group.append((number, len(line.rstrip())))
+                    continue
+                if len(group) > 1:
+                    boxes += 1
+                    widths = sorted({width for _, width in group})
+                    if len(widths) > 1:
+                        problems.append(f"{relative(path)}: the box drawn on lines {group[0][0]} to {group[-1][0]} closes at columns "
+                                        f"{widths}; every row must end at the same column: "
+                                        + ", ".join(f"line {number} at {width}" for number, width in group))
+                group = []
+    assert problems == [], "misaligned ASCII boxes:\n  " + "\n  ".join(problems)
+    assert boxes, "no ASCII box was found in the published documents, so this test checked nothing"
+
+
 def test_model_docs_have_no_removed_claims():
     found = [f"{relative(p)}: {claim}" for p in published_documents() for claim in REMOVED_MODEL_CLAIMS if claim in p.read_text(encoding="utf-8")]
     assert found == [], "claims about the removed model allow-list or SSM parameter: " + "; ".join(found)
@@ -139,7 +169,7 @@ TEST_REFERENCE = re.compile(r"`((?:tests|scripts|source)/[^`\s*]+\.(?:py|ts|js))
 
 def test_every_test_that_a_document_names_exists():
     """A document that cites path::test_name (the claim tables) cites a file and a test that are in the repository."""
-    agent = ROOT / "source/lambda/services/quotaIntelligenceAgent"
+    agent = ROOT / "source/lambda/services/quotaAgent"
     problems = []
     for path in published_documents():
         if path.name == "SECURITY_SCOPE.md":
@@ -156,23 +186,12 @@ def test_every_test_that_a_document_names_exists():
 LIVE_ID = re.compile(r"\bLIVE-\d\d\b")
 
 
-def test_live_check_ids_named_in_the_documents_are_rows_of_the_status_table():
-    """A document may name a live check (for example LIVE-23) only when the maturity table of the generated README defines that row."""
-    readme = generated_file("README.md")
-    if readme is None:
-        pytest.skip("README.md is not in the development tree; this check runs on a published tree (QS_REPO_ROOT)")
-    defined = {row[0] for row in table_rows(readme) if LIVE_ID.fullmatch(row[0])}
-    undefined = [f"{relative(p)}: {ident}" for p in published_documents()
-                 for ident in sorted(set(LIVE_ID.findall(p.read_text(encoding="utf-8")))) if ident not in defined]
-    assert undefined == [], "documents name live checks that the README table does not define: " + "; ".join(undefined)
-
-
-def live_16_passed() -> bool:
-    """True when the Status cell of row LIVE-16 (discovery through a delegation policy) in the live-status table of the generated README is Passed; false when the table is not there. The Note cell is not read: a Partly run row may say that some part passed."""
-    readme = generated_file("README.md")
-    if readme is None:
-        return False
-    return any(row[0] == "LIVE-16" and row[2:3] == ["Passed"] for row in table_rows(readme))
+def test_no_document_names_a_live_check_id():
+    """No document may name a live check by an id of the form LIVE-23. Nothing in the repository defines those ids, so a document
+    that names one leaves the reader with a reference that cannot be resolved; name what the check does instead."""
+    named = [f"{relative(p)}: {ident}" for p in published_documents()
+             for ident in sorted(set(LIVE_ID.findall(p.read_text(encoding="utf-8"))))]
+    assert named == [], "documents name live-check ids that nothing in the repository defines: " + "; ".join(named)
 
 
 HEDGE = re.compile(r"\b(only|not|until|after|once|unless|if|before|never|when|cannot|no)\b", re.I)
@@ -188,23 +207,25 @@ def affirms_delegation_policy_pattern(text: str) -> bool:
 
 def test_the_delegation_policy_sentence_check_tells_a_claim_from_a_condition():
     assert affirms_delegation_policy_pattern("Discovery through a resource-based delegation policy is a supported pattern.")
-    assert not affirms_delegation_policy_pattern("It is listed as a supported pattern only after the live check passed, for a delegation policy.")
+    # The wording the documents use: a condition, not a claim.
+    assert not affirms_delegation_policy_pattern("It is listed as a supported pattern only once that path has been checked on AWS, for a delegation policy.")
     assert not affirms_delegation_policy_pattern("A delegation policy is not yet a supported pattern.")
     assert not affirms_delegation_policy_pattern("Roles are a supported pattern. A delegation policy gives read access.")
 
 
-def test_discovery_through_a_delegation_policy_is_a_supported_pattern_only_after_live_16_passed():
+def test_no_document_calls_discovery_through_a_delegation_policy_a_supported_pattern():
+    """That path was never checked on AWS, so the claim may only appear with a condition on it."""
     found = [relative(p) for p in published_documents() if affirms_delegation_policy_pattern(p.read_text(encoding="utf-8"))]
-    assert not found or live_16_passed(), (
-        f"{found} call discovery through a resource-based delegation policy a supported pattern while LIVE-16 is not recorded as passed: "
-        "say 'verified live on <date>' only after the check ran")
+    assert not found, (
+        f"{found} call discovery through a resource-based delegation policy a supported pattern without a condition: "
+        "call it supported only once that path has been checked on AWS")
 
 
-# --- the README and the reference architecture (published tree) ---------------------------------------------------------------
+# --- the README and the reference architecture ---------------------------------------------------------------------------------
 
 
 def test_readme_names_the_three_priority_documents_in_the_first_40_lines():
-    readme = skip_on_development_tree("README.md")
+    readme = require_file("README.md")
     head = "\n".join(readme.splitlines()[:40])
     missing = [d for d in ("docs/ARCHITECTURE.md", "docs/IMPLEMENTATION_GUIDE.md", "docs/COST_ESTIMATE.md") if d not in head]
     assert missing == [], f"the first 40 lines of the README do not name {missing}"
@@ -213,21 +234,15 @@ def test_readme_names_the_three_priority_documents_in_the_first_40_lines():
 
 def test_docs_name_the_all_accounts_scan_switch():
     phrase = "turn the scan of All accounts off"
-    missing = [d for d in ("docs/IMPLEMENTATION_GUIDE.md", "docs/ORGANIZATIONS.md") if phrase not in require_file(d)]
-    readme = generated_file("README.md")
-    if readme is not None and phrase not in readme:
-        missing.append("README.md")
+    missing = [d for d in ("docs/IMPLEMENTATION_GUIDE.md", "docs/ORGANIZATIONS.md", "README.md") if phrase not in require_file(d)]
     assert missing == [], f"{missing} do not say '{phrase}' (the lever against the scan cost of an imported organization)"
 
 
 def test_known_limitation_everywhere():
     places = {"docs/SERVICES.md": require_file("docs/SERVICES.md"), "docs/WORKLOADS.md": require_file("docs/WORKLOADS.md"),
               "docs/ORGANIZATIONS.md": require_file("docs/ORGANIZATIONS.md"), "docs/IMPLEMENTATION_GUIDE.md": require_file("docs/IMPLEMENTATION_GUIDE.md"),
-              "frontend/src/pages/AboutPage.js": require_file("frontend/src/pages/AboutPage.js")}
-    for generated in ("README.md", "docs/ARCHITECTURE.md"):
-        text = generated_file(generated)
-        if text is not None:
-            places[generated] = text
+              "frontend/src/pages/AboutPage.js": require_file("frontend/src/pages/AboutPage.js"),
+              "README.md": require_file("README.md"), "docs/ARCHITECTURE.md": require_file("docs/ARCHITECTURE.md")}
     squeezed = {name: re.sub(r"\s+", " ", text) for name, text in places.items()}
     missing = [name for name, text in squeezed.items() if KNOWN_LIMITATION not in text]
     assert missing == [], f"the known limitation is missing or differs in {missing}: {KNOWN_LIMITATION}"
@@ -239,7 +254,7 @@ def test_known_limitation_everywhere():
 
 
 def test_state_key_prefixes_in_architecture_exist():
-    architecture = skip_on_development_tree("docs/ARCHITECTURE.md")
+    architecture = require_file("docs/ARCHITECTURE.md")
     body = section(architecture, "State and data stores")
     assert body is not None, "docs/ARCHITECTURE.md has no section 'State and data stores'"
     prefixes = sorted(set(STATE_KEY_PREFIXES.findall(body)))
@@ -254,7 +269,7 @@ def test_state_key_prefixes_in_architecture_exist():
 
 def test_every_parameter_description_is_one_literal():
     not_literal = [name for name, entry in declared_parameters().items() if entry["description"] == "<not a single literal>"]
-    assert not_literal == [], f"parameter descriptions must be ONE double-quoted literal (the README builder reads them): {not_literal}"
+    assert not_literal == [], f"parameter descriptions must be ONE double-quoted literal (the parameter table of the README quotes them): {not_literal}"
 
 
 def test_parameter_wording():
@@ -293,11 +308,10 @@ def test_template_parameters_documented():
     guide = require_file("docs/IMPLEMENTATION_GUIDE.md")
     declared = declared_parameters()
     absent = [name for name in GUIDE_PARAMETERS if name not in declared or name not in guide]
-    assert absent == [], f"docs/IMPLEMENTATION_GUIDE.md section 3 must cover {absent} (declared in service-quota-agent-parameters.ts)"
-    readme = generated_file("README.md")        # on a published tree the table must name every parameter
-    if readme is not None:
-        missing = [name for name in declared if f"`{name}`" not in readme]
-        assert missing == [], f"the README parameter table lacks {missing}"
+    assert absent == [], f"docs/IMPLEMENTATION_GUIDE.md section 3 must cover {absent} (declared in multi-account-quota-agent-parameters.ts)"
+    readme = require_file("README.md")          # the parameter table of the README must name every parameter
+    missing = [name for name in declared if f"`{name}`" not in readme]
+    assert missing == [], f"the README parameter table lacks {missing}"
 
 
 def test_audit_actions_documented():
@@ -443,8 +457,8 @@ def test_the_generator_folder_has_a_readme_that_names_every_script_and_picture()
 def test_no_graphviz_source_file_and_no_mention_of_one():
     dots = sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / "docs/images").rglob("*.dot"))
     assert dots == [], f"Graphviz source files are not part of the repository: {dots}"
-    documents = published_documents() + (sorted((ROOT / "docs/design").rglob("*.md")) if is_development_tree() else [])
-    found = [relative(p) for p in documents if "architecture.dot" in p.read_text(encoding="utf-8") or "dot -T" in p.read_text(encoding="utf-8")]
+    found = [relative(p) for p in published_documents()
+             if "architecture.dot" in p.read_text(encoding="utf-8") or "dot -T" in p.read_text(encoding="utf-8")]
     assert found == [], f"documents that still say the picture is rendered from architecture.dot: {found}"
 
 
@@ -466,8 +480,7 @@ def test_every_markdown_image_points_to_an_existing_file_and_has_an_alt_text():
 def test_the_published_documents_show_every_picture_with_its_alt_text():
     shown = {}
     for name in ("README.md", "docs/ARCHITECTURE.md"):
-        text = skip_on_development_tree(name)
-        shown[name] = {Path(target).name: alt for alt, target in IMAGE.findall(text)}
+        shown[name] = {Path(target).name: alt for alt, target in IMAGE.findall(require_file(name))}
     missing = [f"{name}.png in {document}" for name, design in DIAGRAMS.items() for document in design["shown_in"] if f"{name}.png" not in shown[document]]
     assert missing == [], f"pictures that a published document does not show: {missing}"
 

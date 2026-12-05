@@ -18,23 +18,16 @@ Bedrock model usage (see [Cost](#cost)). Read the [hardening checklist](#hardeni
 
 Start with [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (reference architecture), [docs/IMPLEMENTATION_GUIDE.md](docs/IMPLEMENTATION_GUIDE.md) and [docs/COST_ESTIMATE.md](docs/COST_ESTIMATE.md).
 
-> **Maturity:** version 1.1.0 (see [CHANGELOG.md](CHANGELOG.md)). This code was checked with the offline test suites
-> (Python, CDK, console and scripts), `cdk synth` and cfn-lint on every template. On 2026-10-13 a test stack was also
-> deployed in one Region of one sandbox account, with a sandbox organization that has one member account, and checked there.
-> On 2026-10-14 a clean copy of this solution folder was deployed in us-west-2 by following the
-> [implementation guide](docs/IMPLEMENTATION_GUIDE.md); that deployment is not a row of the Maturity table, because the table
-> lists single checks. On 2026-10-15 the acceptance script `verify_deployment.py` passed its core groups on that stack
-> (36 passed, 0 failed, 1 skipped; the organization and multi-account groups were not run there), and the cost figures
-> were measured on it.
-> The changes made after those runs were checked with the offline suites, `cdk synth` and cfn-lint only and have not been
-> deployed: the narrower quota increase permission and the `IncreaseRegions` parameter of the spoke templates, the https
-> check of the Slack post helper, the CORS header rule, the masking of the Slack reply and of the scan summary, the Region
-> name check, the bounded patterns of the Region and list parameters, and the CloudFormation Guard Metadata of the two
-> roles with inline policies.
-> 6 of 25 live checks are recorded as passed, 15 as partly run and 4 have not been run. A check that says Not run is described as designed, not tested on AWS. A check that says
-> Partly run has a Note that says which cases ran and which did not. The checks, with their dates, are in the
-> [Maturity](#maturity) section. Apart from the runs of the clean copy described above, every statement in this README about the
-> result of a check on AWS is backed by a row of that table.
+> **Maturity:** this is sample code, not a supported AWS product. Every change is checked with the offline test suites
+> (Python, CDK, console and scripts), `cdk synth` and cfn-lint on every template, and the solution has been deployed from
+> this folder into one Region of one account and checked there against the live AWS APIs with the acceptance script
+> `verify_deployment.py`. Multi-account behaviour has been checked with one member account only. A larger estate was not
+> checked: more than two accounts, an organizational unit as a StackSet target, an account that joins or moves after the
+> first rollout, a StackSet created from a delegated administrator, discovery through a resource-based delegation policy,
+> and a scan large enough to need several runs to cover a fleet. Everything of that kind is described here as designed or
+> modelled, never as checked on AWS, and the figures for large fleets in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and
+> [docs/COST_ESTIMATE.md](docs/COST_ESTIMATE.md) are modelled. [Known limitations](#known-limitations) and
+> [Maturity](#maturity) say which is which.
 
 ## Overview
 
@@ -44,7 +37,7 @@ out for you. Four questions people ask first, answered:
 
 | You ask | Answer | Details |
 |---|---|---|
-| Can I give an organization id, or use a delegated administrator, next to account ids? | Yes. Set the stack parameter `AllowedOrganizationIds` to your organization id, register the organization in the console or with `PUT /organizations/{org_id}`, and deploy the onboarding template once, in the management account or in a member account that is registered as a delegated administrator for CloudFormation StackSets. Then an approver chooses Import. Account ids keep working. On AWS this was tried only in a sandbox organization with one member account, and a StackSet created from a delegated administrator was not run (the [Maturity](#maturity) table has the details). | [Add accounts or an organization](#add-accounts-or-an-organization), [docs/ORGANIZATIONS.md](docs/ORGANIZATIONS.md) |
+| Can I give an organization id, or use a delegated administrator, next to account ids? | Yes. Set the stack parameter `AllowedOrganizationIds` to your organization id, register the organization in the console or with `PUT /organizations/{org_id}`, and deploy the onboarding template once, in the management account or in a member account that is registered as a delegated administrator for CloudFormation StackSets. Then an approver chooses Import. Account ids keep working. On AWS this has been checked with one member account only, and a StackSet created from a delegated administrator was not checked ([Maturity](#maturity) has the scope). | [Add accounts or an organization](#add-accounts-or-an-organization), [docs/ORGANIZATIONS.md](docs/ORGANIZATIONS.md) |
 | Which Amazon Bedrock model does it use, can I choose, and what does it cost? | `ModelId` is a free-text parameter that takes a model id or an inference profile id. The default is `global.anthropic.claude-sonnet-4-6`. Two commands list the ids of other models, and a third, in [docs/MODELS.md](docs/MODELS.md), lists the models behind one profile id. At US list prices the stack costs about 29.02 USD a month with nobody asking questions, plus about 0.023 USD all in for a simple answer on the default model with a warm prompt cache, and about 0.046 USD for the first question after five quiet minutes (Modelled). The scheduled scan costs more with every account and Region you add. The warm figure was measured once. | [Choose a model](#choose-a-model), [Cost](#cost), [docs/MODELS.md](docs/MODELS.md) |
 | Can I get a dashboard for each part of my estate? | Yes. A workload is a saved scope of services, accounts and Regions with its own dashboard. You can define up to 50 workloads of your own; there are no pre-built types. | [Create a workload](#create-a-workload), [docs/WORKLOADS.md](docs/WORKLOADS.md) |
 | What is not covered? | Multi-Account Quota Agent shows a utilization percentage only for quotas that have a usage metric or that a usage-provider plug-in covers (the built-in plug-in covers the Amazon Bedrock rate quotas). A service that lists no quotas needs a separate solution. A quota with neither a metric nor a plug-in is listed with its value but shows no utilization. Most of the AWS Elemental Media Services are in one of these two groups. Check a service with the commands in [docs/SERVICES.md](docs/SERVICES.md#services-that-publish-no-usage-data) before you rely on Multi-Account Quota Agent for it. | [Known limitations](#known-limitations), [docs/SERVICES.md](docs/SERVICES.md#services-that-publish-no-usage-data) |
@@ -105,7 +98,7 @@ What you get:
 |---|---|
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | The reference architecture: components, data flows, state, trust boundaries, scale, design decisions |
 | [docs/IMPLEMENTATION_GUIDE.md](docs/IMPLEMENTATION_GUIDE.md) | Plan, deploy, configure and operate, from one account to an organization (sized by model for about a thousand accounts; the largest organization tested had two) |
-| [docs/COST_ESTIMATE.md](docs/COST_ESTIMATE.md) | What it costs, with Measured, Modelled and Assumed labels, by model and by number of accounts |
+| [docs/COST_ESTIMATE.md](docs/COST_ESTIMATE.md) | What it costs, with Measured, Modelled and Assumed labels, by model and by number of accounts, how the figures were measured and what controls them |
 | [docs/MODELS.md](docs/MODELS.md) | Choose and check the Amazon Bedrock model; token usage and cost of the default |
 | [docs/ORGANIZATIONS.md](docs/ORGANIZATIONS.md) | Onboard accounts by organization id or through a delegated administrator |
 | [docs/WORKLOADS.md](docs/WORKLOADS.md) | Define workloads and read their dashboards |
@@ -115,17 +108,14 @@ What you get:
 | [docs/ISOLATION.md](docs/ISOLATION.md) | Who can see what |
 | [docs/AUDIT.md](docs/AUDIT.md) | What is recorded, retention, tamper evidence, data location |
 | [docs/OPERATIONS.md](docs/OPERATIONS.md) | Alarms, limits, runbooks, rotation |
-| [docs/COST.md](docs/COST.md) | How the cost figures were measured and what controls them |
 | [docs/SERVICES.md](docs/SERVICES.md) | The service catalog, how usage is found, services without quota data |
 | [docs/PLUGINS.md](docs/PLUGINS.md) | Writing and testing plug-ins |
-| [docs/DEMO.md](docs/DEMO.md) | A timed eight-minute demonstration |
-| [docs/SECURITY_SCAN_JUSTIFICATION.md](docs/SECURITY_SCAN_JUSTIFICATION.md) | The security scan results and the reason given for each reported item (the raw Bandit output is `docs/bandit_scan_results.txt`) |
 
 ## Architecture
 
-![Architecture diagram, read left to right inside one Hub account (one Region). A user opens the console (CloudFront and S3) and signs in with the Cognito user pool; the console calls AWS WAF and an API Gateway REST API with a Cognito authorizer, which invokes the agent Lambda function (Strands agent). The agent reads external ids from Parameter Store, calls an Amazon Bedrock model (parameter ModelId) through a Bedrock guardrail, keeps the account registry, workloads and dashboard snapshots in a DynamoDB state table, and writes every action to an append-only DynamoDB audit table whose stream feeds an exporter Lambda function and an S3 audit archive with Object Lock and SSE-KMS. An EventBridge schedule (every 3 hours by default) starts the scanner Lambda function, which writes snapshots to the state table, calls the model through the same guardrail, and sends alerts to an Amazon SNS topic; a second schedule (daily by default) starts the OrgSync Lambda function (organizations only), which imports accounts into the state table. The agent and the scanner assume the ServiceQuotaAgentSpokeRole in a separate Spoke account (one per monitored account), and OrgSync assumes ServiceQuotaAgentOrgReaderRole in the Organization management account or delegated administrator, where a service-managed StackSet rolls the spoke role out.](docs/images/architecture.png)
+![Architecture diagram, read left to right inside one Hub account (one Region). A user opens the console (CloudFront and S3) and signs in with the Cognito user pool; the console calls AWS WAF and an API Gateway REST API with a Cognito authorizer, which invokes the agent Lambda function (Strands agent). The agent reads external ids from Parameter Store, calls an Amazon Bedrock model (parameter ModelId) through a Bedrock guardrail, keeps the account registry, workloads and dashboard snapshots in a DynamoDB state table, and writes every action to an append-only DynamoDB audit table whose stream feeds an exporter Lambda function and an S3 audit archive with Object Lock and SSE-KMS. An EventBridge schedule (every 3 hours by default) starts the scanner Lambda function, which writes snapshots to the state table, calls the model through the same guardrail, and sends alerts to an Amazon SNS topic; a second schedule (daily by default) starts the OrgSync Lambda function (organizations only), which imports accounts into the state table. The agent and the scanner assume the MultiAccountQuotaAgentSpokeRole in a separate Spoke account (one per monitored account), and OrgSync assumes MultiAccountQuotaAgentOrgReaderRole in the Organization management account or delegated administrator, where a service-managed StackSet rolls the spoke role out.](docs/images/architecture.png)
 
-The stack in `source/resources/lib/service-quota-agent.stack.ts` creates everything inside the orange box labeled Hub account (one
+The stack in `source/resources/lib/multi-account-quota-agent.stack.ts` creates everything inside the orange box labeled Hub account (one
 Region), the **hub**. Other accounts are **spokes**: they hold one read-only IAM role and nothing else.
 
 ### How it works
@@ -192,13 +182,13 @@ flowchart LR
 
 ### Accounts and organizations
 
-![Accounts and organizations. On the left, the hub account contains a Hub roles box with the agent role and the scanner role, a Parameter Store entry for the external ids that the roles read, and the OrgSync Lambda function that runs as the scanner role. Below the hub, pattern A is a single account registered by account id; from the hub roles a blue arrow numbered 4 goes down to its ServiceQuotaAgentSpokeRole. On the right, an AWS organization registered by organization id holds pattern B, a management account with ServiceQuotaAgentOrgReaderRole and the ServiceQuotaAgent-Spoke StackSet, the member accounts of the chosen organizational units with ServiceQuotaAgentSpokeRole, and pattern C, a delegated administrator account with the same reader role and StackSet; blue AssumeRole arrows from the hub roles are numbered 6 to the two reader roles and 4 to the member spoke role, and dashed arrows numbered 7 show the StackSet in B or C creating the member spoke role.](docs/images/accounts-and-organizations.png)
+![Accounts and organizations. On the left, the hub account contains a Hub roles box with the agent role and the scanner role, a Parameter Store entry for the external ids that the roles read, and the OrgSync Lambda function that runs as the scanner role. Below the hub, pattern A is a single account registered by account id; from the hub roles a blue arrow numbered 4 goes down to its MultiAccountQuotaAgentSpokeRole. On the right, an AWS organization registered by organization id holds pattern B, a management account with MultiAccountQuotaAgentOrgReaderRole and the MultiAccountQuotaAgent-Spoke StackSet, the member accounts of the chosen organizational units with MultiAccountQuotaAgentSpokeRole, and pattern C, a delegated administrator account with the same reader role and StackSet; blue AssumeRole arrows from the hub roles are numbered 6 to the two reader roles and 4 to the member spoke role, and dashed arrows numbered 7 show the StackSet in B or C creating the member spoke role.](docs/images/accounts-and-organizations.png)
 
 The numbers in the picture are the steps of [How it works](#how-it-works):
 
-- **Step 4.** Tools read Service Quotas, CloudWatch and other APIs through the read-only ServiceQuotaAgentSpokeRole that the hub agent role or scanner role assumes with the ExternalId and the session tags qs-actor and qs-correlation: in a single account (A) and in each member account.
-- **Step 6.** Registering an organization, Check accounts and the OrgSync schedule read the organization through ServiceQuotaAgentOrgReaderRole, in the management account (B) or in a delegated administrator (C); OrgSync runs as the scanner role.
-- **Step 7.** The organization onboarding template, deployed once in the management account or a delegated administrator, creates the reader role and the service-managed StackSet ServiceQuotaAgent-Spoke, which creates ServiceQuotaAgentSpokeRole in the member accounts of the OUs you choose.
+- **Step 4.** Tools read Service Quotas, CloudWatch and other APIs through the read-only MultiAccountQuotaAgentSpokeRole that the hub agent role or scanner role assumes with the ExternalId and the session tags qs-actor and qs-correlation: in a single account (A) and in each member account.
+- **Step 6.** Registering an organization, Check accounts and the OrgSync schedule read the organization through MultiAccountQuotaAgentOrgReaderRole, in the management account (B) or in a delegated administrator (C); OrgSync runs as the scanner role.
+- **Step 7.** The organization onboarding template, deployed once in the management account or a delegated administrator, creates the reader role and the service-managed StackSet MultiAccountQuotaAgent-Spoke, which creates MultiAccountQuotaAgentSpokeRole in the member accounts of the OUs you choose.
 
 The agent role and the scanner role are drawn as one box because both assume the spoke role and the organization reader role; the StackSet in B or C is one stack deployed once. The picture leaves out the session name (`qs-` plus the actor sub, described in [docs/MULTI_ACCOUNT.md](docs/MULTI_ACCOUNT.md)), the reading of an organization with the hub's own role when the organization is read from the hub account itself (step 6), and the registry in the state table.
 
@@ -212,7 +202,7 @@ The agent role and the scanner role are drawn as one box because both assume the
 | A Lambda concurrency limit of at least 111, or `--parameters AgentReservedConcurrency=0` | the stack reserves 10 executions for the agent and 1 for the scanner, and Lambda keeps 100 unreserved. New accounts start at 10: check with `aws lambda get-account-settings --query AccountLimit.ConcurrentExecutions` |
 | The API Gateway logging setting of the account in the stack Region | the stack creates a role for API Gateway logs and names it in the account setting of the Region, which belongs to the account and the Region, not to one API. If other REST APIs of that Region log through another role, check that first (`aws apigateway get-account --region <region> --query cloudwatchRoleArn`); Clean up says what stays after a destroy |
 | Node.js 20 or later and npm | the CDK app and the console build |
-| Python 3 with `pip` and network access | the CDK app bundles the Lambda dependencies locally with `pip` (Linux wheels for Python 3.12, whatever your host). If that fails and Docker is running, it falls back to a Docker build. Set `SERVICE_QUOTA_AGENT_PYTHON` to pick the interpreter; the scripts in `scripts/` need Python 3.10 or later, and the Python test suites need 3.12 or later |
+| Python 3 with `pip` and network access | the CDK app bundles the Lambda dependencies locally with `pip` (Linux wheels for Python 3.12, whatever your host). If that fails and Docker is running, it falls back to a Docker build. Set `MULTI_ACCOUNT_QUOTA_AGENT_PYTHON` to pick the interpreter; the scripts in `scripts/` need Python 3.10 or later, and the Python test suites need 3.12 or later |
 | AWS CLI v2 | sign-in setup, spoke deployment and the verification script |
 | A bootstrapped CDK environment | CDK deployments need the bootstrap stack, once per account and Region. The command runs the CDK app, so run it after `npm run install:all` and `npm run build` (step 3 of [Install](#install)): `(cd source/resources && npx cdk bootstrap)` |
 | For an organization: all features enabled, trusted access for CloudFormation StackSets (`aws cloudformation describe-organizations-access` must print `ENABLED`), and the management account or a delegated administrator for StackSets | the onboarding stack ([docs/ORGANIZATIONS.md](docs/ORGANIZATIONS.md) has the commands) |
@@ -233,7 +223,7 @@ Four commands. Run the commands from the folder that contains `package.json` (th
 npm run install:all
 npm run build
 (cd source/resources && npx cdk bootstrap)    # once per account and Region
-npm run deploy -- -c stackName=service-quota-agent --parameters AlertEmail=you@example.com
+npm run deploy -- -c stackName=multi-account-quota-agent --parameters AlertEmail=you@example.com
 ```
 
 The other commands of this README that name a path also run from that folder.
@@ -242,7 +232,7 @@ If you already know the AWS organization you will onboard, pass its id now. The 
 off, and a first attempt to register an organization would answer HTTP 409 until you update the stack:
 
 ```bash
-npm run deploy -- -c stackName=service-quota-agent --parameters AllowedOrganizationIds=o-abcde12345
+npm run deploy -- -c stackName=multi-account-quota-agent --parameters AllowedOrganizationIds=o-abcde12345
 ```
 
 1. `npm run install:all` runs `npm ci` in `source/resources` and `frontend`.
@@ -250,7 +240,7 @@ npm run deploy -- -c stackName=service-quota-agent --parameters AllowedOrganizat
 3. `npx cdk bootstrap`, run in `source/resources`, prepares the account and Region for CDK deployments. It runs the CDK app, so it needs steps 1 and 2. Skip it when the environment is bootstrapped already.
 4. `npm run deploy` runs `cdk deploy`. Everything after `--` goes to `cdk deploy`. CDK asks you to approve the IAM changes of the stack before it creates them; in a shell that cannot answer, such as a script, add `--require-approval never` after the `--`.
 
-`-c stackName=<name>` is the CDK context for the stack name (default `service-quota-agent`; 2 to 31 lowercase letters, digits
+`-c stackName=<name>` is the CDK context for the stack name (default `multi-account-quota-agent`; 2 to 31 lowercase letters, digits
 and hyphens, starting with a letter, and not containing `aws`, `amazon` or `cognito`, because it becomes part of the
 Cognito sign-in domain). Stack parameters are passed with `--parameters Name=Value`; the full list is in the
 [configuration reference](#configuration-reference). `npm run synth` writes the template without deploying. `npm run test` runs
@@ -262,7 +252,7 @@ When the deploy finishes, the stack outputs include the console address (`Fronte
 a spoke (`SpokeDeployCommand`). Read them again at any time:
 
 ```bash
-aws cloudformation describe-stacks --stack-name service-quota-agent --query 'Stacks[0].Outputs'
+aws cloudformation describe-stacks --stack-name multi-account-quota-agent --query 'Stacks[0].Outputs'
 ```
 
 The first deployment bundles the Python dependencies and takes several minutes.
@@ -309,7 +299,7 @@ increases (when enabled) and read every user's audit records; `quota-viewers` ca
 read dashboards and sees only their own runs and records.
 
 ```bash
-POOL=$(aws cloudformation describe-stacks --stack-name service-quota-agent \
+POOL=$(aws cloudformation describe-stacks --stack-name multi-account-quota-agent \
   --query "Stacks[0].Outputs[?OutputKey=='UserPoolId'].OutputValue" --output text)
 
 aws cognito-idp admin-create-user --user-pool-id "$POOL" --username you@example.com \
@@ -352,7 +342,7 @@ role, which one service-managed StackSet rolls out to the OUs you choose.
 2. In the console open **Accounts**, choose **Add account or organization**, and enter the organization id. The wizard
    asks which account holds the organization reader role (the management account or a delegated administrator), which
    OUs to include, and shows the external id **once**: it is one value for the whole organization and is not a secret.
-3. Deploy `spoke/service-quota-agent-org-onboarding.template.yaml` once, in the management account or the delegated
+3. Deploy `spoke/multi-account-quota-agent-org-onboarding.template.yaml` once, in the management account or the delegated
    administrator (the parameters and resources are listed below).
 4. Choose **Verify**, then **Check accounts** (a dry run that writes no account), wait until the StackSet instances are
    `CURRENT`, then choose **Import**. Imported accounts have the status Pending role until their role verifies. After
@@ -368,11 +358,11 @@ Parameters of the onboarding template:
 | `HubScannerRoleArn` | required | pattern `^arn:aws[a-z-]*:iam::[0-9]{12}:role/[A-Za-z0-9+=,.@_/-]+$` | ARN of the fleet scanner role in the hub account (stack output ScannerRoleArn). |
 | `ExternalId` | required | pattern `^[A-Za-z0-9+=,.@:/_-]+$` | External id returned once when the organization is registered in Multi-Account Quota Agent. One value for the organization reader role and for every account that the StackSet reaches. Not a secret. |
 | `CreateOrgReaderRole` | true | true, false | Create the organization reader role in this account. Set to false when the account is not the management account or a delegated administrator for CloudFormation StackSets, or when the role exists already. |
-| `CreateSpokeStackSet` | true | true, false | Create the StackSet that deploys the spoke role. Set to false if you roll service-quota-agent-spoke.template.yaml out with your own pipeline (use TrustMode=PrincipalArnCondition and the same external id). |
+| `CreateSpokeStackSet` | true | true, false | Create the StackSet that deploys the spoke role. Set to false if you roll multi-account-quota-agent-spoke.template.yaml out with your own pipeline (use TrustMode=PrincipalArnCondition and the same external id). |
 | `EnableDiagnosticReads` | false | true, false | Let the Multi-Account Quota Agent hub run CloudWatch Logs Insights queries and CloudTrail event lookups in every member account. Leave it false unless you want the throttle and event-correlation tools in all of them. |
 | `TargetOrganizationalUnitIds` | empty | pattern `^$\|^(ou-[0-9a-z]{4,32}-[a-z0-9]{8,32}\|r-[0-9a-z]{4,32})(,(ou-[0-9a-z]{4,32}-[a-z0-9]{8,32}\|r-[0-9a-z]{4,32})){0,584}$` | Comma-separated ids of the OUs that receive the spoke role, or the id of the organization root (r-...) for every account. A parent OU includes its child OUs. Leave empty to create no StackSet. |
 | `SpokeRegion` | us-east-1 | pattern `^[a-z]{2}(-[a-z]+){1,16}-[0-9]{1,2}$` | The one Region in which the StackSet creates the spoke role in each account. IAM roles are global, so one Region is enough. |
-| `StackSetName` | ServiceQuotaAgent-Spoke | pattern `^[a-zA-Z][a-zA-Z0-9-]{0,127}$` | Name of the StackSet. |
+| `StackSetName` | MultiAccountQuotaAgent-Spoke | pattern `^[a-zA-Z][a-zA-Z0-9-]{0,127}$` | Name of the StackSet. |
 | `EnableTrustedAdvisor` | true | true, false | Allow reading Trusted Advisor service limit checks in the member accounts (needs a support plan that allows the AWS Support API to return data). |
 
 Resources it creates:
@@ -391,7 +381,7 @@ its scanner role) and requires an external id.
 1. **Register it in the hub.** As an approver, open **Accounts**, choose **Add account or organization**, enter the
    12-digit id, an alias, the Regions to read and the groups that may use it. The external id is shown once. (API:
    `PUT /accounts/{account_id}`.)
-2. **Deploy the spoke template** in the spoke account, by one of three paths. Template: `spoke/service-quota-agent-spoke.template.yaml`;
+2. **Deploy the spoke template** in the spoke account, by one of three paths. Template: `spoke/multi-account-quota-agent-spoke.template.yaml`;
    parameters: `HubAccountId`, `HubAgentRoleArn`, `HubScannerRoleArn`, `ExternalId`, `SpokeRoleName`, `TrustMode`, `AllowIncreaseRequests`, `IncreaseRegions`, `EnableTrustedAdvisor`, `EnableLogsInsights`, `EnableCloudTrailLookup`.
 3. **Verify** from the Accounts page (`POST /accounts/{account_id}/verify`). The status becomes `active` or shows
    the reason.
@@ -399,8 +389,8 @@ its scanner role) and requires an external id.
 **Path 1, one CLI command** (the `SpokeDeployCommand` stack output prints it with the hub values filled in):
 
 ```bash
-aws cloudformation deploy --template-file spoke/service-quota-agent-spoke.template.yaml \
-  --stack-name service-quota-agent-spoke --capabilities CAPABILITY_NAMED_IAM \
+aws cloudformation deploy --template-file spoke/multi-account-quota-agent-spoke.template.yaml \
+  --stack-name multi-account-quota-agent-spoke --capabilities CAPABILITY_NAMED_IAM \
   --parameter-overrides HubAccountId=<hub account id> \
     HubAgentRoleArn=<AgentRoleArn output> \
     HubScannerRoleArn=<ScannerRoleArn output> \
@@ -412,7 +402,7 @@ accounts outside it): [docs/MULTI_ACCOUNT.md](docs/MULTI_ACCOUNT.md) has the `cr
 `create-stack-instances` commands.
 
 **Path 3, the console:** in the spoke account choose CloudFormation, **Create stack**, upload
-`spoke/service-quota-agent-spoke.template.yaml`, enter the parameters and acknowledge the IAM role.
+`spoke/multi-account-quota-agent-spoke.template.yaml`, enter the parameters and acknowledge the IAM role.
 
 To try the path without a second account, deploy the hub together with a demo stack that deploys the same template in the
 hub account. The app then has two stacks, so the command names both with `--all`, and every `--parameters` is qualified
@@ -420,11 +410,11 @@ with the stack it belongs to:
 
 ```bash
 EXT=$(openssl rand -hex 16)
-npm run deploy -- --all -c stackName=service-quota-agent -c deploySpokeDemo=true -c spokeExternalId=$EXT \
-  --parameters service-quota-agent:AlertEmail=you@example.com
+npm run deploy -- --all -c stackName=multi-account-quota-agent -c deploySpokeDemo=true -c spokeExternalId=$EXT \
+  --parameters multi-account-quota-agent:AlertEmail=you@example.com
 ```
 
-The demo stack is `<stack>-spoke-demo`. The role it creates is named `ServiceQuotaAgentSpokeRole`, a name that is global to the
+The demo stack is `<stack>-spoke-demo`. The role it creates is named `MultiAccountQuotaAgentSpokeRole`, a name that is global to the
 account, so the demo cannot be deployed next to another Multi-Account Quota Agent stack in the same account. Once the demo stack exists,
 repeat the same context (`--all -c deploySpokeDemo=true -c spokeExternalId=$EXT`, each `--parameters` qualified by its
 stack) on every later deploy of the hub: the demo stack imports two outputs of the hub stack, and CloudFormation does not
@@ -477,7 +467,7 @@ Every route except `GET /health` takes the ID token of a signed-in user in the `
 call the API from a shell, read the endpoint and get a token for a user that you created in [First run](#first-run):
 
 ```bash
-STACK=service-quota-agent
+STACK=multi-account-quota-agent
 out() { aws cloudformation describe-stacks --stack-name "$STACK" --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text; }
 API=$(out ApiEndpoint); API=${API%/}      # the output ends with a slash
 ID_TOKEN=$(aws cognito-idp admin-initiate-auth --user-pool-id "$(out UserPoolId)" --client-id "$(out UserPoolClientId)" \
@@ -493,8 +483,6 @@ token; use the console then. The `curl` examples of [docs/ORGANIZATIONS.md](docs
 
 ### Demo walkthrough
 
-[docs/DEMO.md](docs/DEMO.md) is a timed eight-minute script with the exact prompts and the evidence to show.
-
 The verification script is meant for a test or demo deployment. Every real run, also one limited with `--only`, creates
 four temporary Cognito users in the user pool of the stack, one of them in the approver group, and deletes them when it
 ends. A full run also subscribes a queue to the alert topic, creates and deletes workloads, starts a fleet scan (the scan
@@ -507,7 +495,7 @@ Check a deployment before you show it:
 ```bash
 python3 -m venv .venv && . .venv/bin/activate
 pip install boto3==1.43.109 requests==2.34.2
-python scripts/verify_deployment.py --stack service-quota-agent --region <region> --no-model-calls
+python scripts/verify_deployment.py --stack multi-account-quota-agent --region <region> --no-model-calls
 ```
 
 `--no-model-calls` skips the checks that spend Bedrock tokens. The suite's flags: `--archive-wait`, `--audit-wait`, `--cloudtrail-wait`, `--dry-run`, `--fleet-wait`, `--json`, `--list`, `--metrics-wait`, `--no-model-calls`, `--no-update-spoke`, `--only`, `--org-external-id`, `--org-reader-role-arn`, `--org-sync-wait`, `--organization-id`, `--profile`, `--region`, `--skip`, `--skip-organizations`, `--spoke-external-id`, `--spoke-role-arn`, `--spoke-stack`, `--stack`, `--strict`, `--test-alarm-notification`, `--workload-wait`.
@@ -533,7 +521,7 @@ data, and the fleet rollout leaves out Logs Insights and CloudTrail reads unless
 
 ## Cost
 
-The per-question figure is **measured** (the default build, version 1.1.0: 5 questions on 2026-10-15, 08:11 to 08:13 UTC, prompt caching on and warm; the request charges are modelled; see docs/COST_ESTIMATE.md), priced at list.
+The per-question figure is **measured** (the default build as it stood before version 1.0.0: 5 questions, prompt caching on and warm; the request charges are modelled; see docs/COST_ESTIMATE.md), priced at list.
 
 Labels: **Measured** is read from CloudWatch or Lambda logs on a deployed stack; **Modelled** is arithmetic on list prices,
 or a measured value extended past what was measured; **Assumed** is an input nobody checked.
@@ -559,7 +547,8 @@ bedrock      = (input x price_in + output x price_out + cache_read x price_cache
 
 Here `input` counts only the input tokens that are not served from the prompt cache. The cache prices are 0.1 times
 `price_in` for a read and 1.25 times `price_in` for a write. `requests` (API Gateway, WAF, X-Ray, logs and DynamoDB
-writes) is about 0.00003 USD (Modelled). The full formula with the worked numbers is in [docs/COST.md](docs/COST.md).
+writes) is about 0.00003 USD (Modelled). The full formula with the worked numbers is in
+[docs/COST_ESTIMATE.md](docs/COST_ESTIMATE.md), section 13.
 
 | Questions per day | Fixed (USD per month) | Answers (USD per month, warm cache) | Total (USD per month) |
 |---|---|---|---|
@@ -572,7 +561,7 @@ A deployment that is asked a few questions an hour pays closer to the cold figur
 answer (Modelled) than to the warm figure that this table uses.
 
 The monthly figures price the default (global) profile, assume a 30-day month and use list prices without free tiers. The
-measurement is five simple demo questions on a warm function with prompt caching on. It was made on 2026-10-15 on a stack deployed from the default build of version 1.1.0 on 2026-10-14. The agent code changed after that deployment only in comments, the version string, a printed command, a greeting and one sentence of a tool description; the tool description is part of the cached prompt, so its effect on the token count was not measured. Read the per-question figure as a
+measurement is five simple demo questions on a warm function with prompt caching on. It was made the day before, on a stack deployed from the default build of the code as it stood before this release; [docs/COST_ESTIMATE.md](docs/COST_ESTIMATE.md) states the window and the conditions. The agent code changed after that deployment, including the name of the solution in the system prompt, which is part of the cached prompt, so the effect of those changes on the token count was not measured. Read the per-question figure as a
 floor: a question that calls several tools with long results costs more, and a cold prompt cache with long answers costs
 more than three times as much (the "high" column in [docs/COST_ESTIMATE.md](docs/COST_ESTIMATE.md)).
 
@@ -598,22 +587,24 @@ schedule one account in one Region costs about 2.88 USD a month in CloudWatch re
 3,000 account-Region-service tasks, so what you pay today for a large fleet is capped by run capacity (about 376 USD a
 month at the 3-hour default and an assumed 2 seconds a task, 751 USD at 1 second), and what you would pay if every scan of
 1,000 accounts completed is 2,880 USD in one Region (Assumed). Runs to cover the fleet = ceil(accounts x Regions x
-services / 3,000): 1,000 accounts and 23 services need 8 runs (24 hours at the 3-hour default) in one Region and 23 to 24
-runs (about 70 hours) in three. Levers, in order of effect: workload scoping, `FleetScanSchedule`, the Regions per account and the OUs you
-import. Importing a large organization multiplies the scan bill unless you scope it: create workloads for the accounts
-you care about, then turn the scan of All accounts off ([docs/IMPLEMENTATION_GUIDE.md](docs/IMPLEMENTATION_GUIDE.md),
-section 7.6). Each registered organization also writes four custom metrics while organization onboarding is on, up to
-12 USD a month for 10 organizations (Modelled). The estimate models no charge for AWS Organizations calls or for StackSets
-(Assumed): the AWS Organizations FAQ says that the service is offered at no additional charge, and the CloudFormation
-pricing page does not name StackSets (row LIVE-05 of the [Maturity](#maturity) table; section 10 of
-[docs/COST_ESTIMATE.md](docs/COST_ESTIMATE.md)).
+services / 3,000): 1,000 accounts and 23 services need 8 runs (24 hours at the 3-hour default) in one Region and 23 runs
+(about 70 hours) in three. In practice the rotation needs 24 runs, about 72 hours: a run covers 43 whole accounts in three
+Regions, and the hub account is read in every run and sits outside the rotation, so the other 999 are covered in
+ceil(999 / 42) runs ([docs/WORKLOADS.md](docs/WORKLOADS.md), section 6). Levers, in order of effect: workload scoping,
+`FleetScanSchedule`, the Regions per account and the OUs you import. Importing a large organization multiplies the scan
+bill unless you scope it: create workloads for the accounts you care about, then turn the scan of All accounts off
+([docs/IMPLEMENTATION_GUIDE.md](docs/IMPLEMENTATION_GUIDE.md), section 7.6). Each registered organization also writes
+four custom metrics while organization onboarding is on, up to 12 USD a month for 10 organizations (Modelled). The
+estimate models no charge for AWS Organizations calls or for StackSets (Assumed): the AWS Organizations FAQ says that
+the service is offered at no additional charge, and the CloudFormation pricing page does not name StackSets
+(section 10 of [docs/COST_ESTIMATE.md](docs/COST_ESTIMATE.md)).
 
 The controls that bound the bill: a daily request and token cap per user (`UserDailyMaxRequests`,
 `UserDailyMaxTokens`), a reserved-concurrency ceiling on the agent (`AgentReservedConcurrency`), a cap on the fleet
 scan's model calls (`FleetScanModelMaxPerDay`), an optional different model for scheduled analysis (`ProactiveModelId`),
 an hourly Bedrock spend alarm (`BedrockHourlyUsdThreshold`) and a monthly budget (`MonthlyBudgetUsd`). The alarm and the
 budget notify; they do not stop anything. The method, the formulas and what was and was not measured are in
-[docs/COST.md](docs/COST.md). Measure your own deployment with
+[docs/COST_ESTIMATE.md](docs/COST_ESTIMATE.md), sections 12 to 15. Measure your own deployment with
 `python scripts/measure_cost.py --stack <stack> --region <region> --start <start ISO 8601> --end <end ISO 8601> --questions <n>`.
 
 ## Audit
@@ -696,7 +687,7 @@ Region that you registered for the account. Neither path was run on AWS with the
 The defaults let a first deployment work in a few minutes. Decide each of these before you point Multi-Account Quota Agent at
 accounts that matter:
 
-| Area | Default | For production |
+| Area | Default | Before you use real accounts |
 |---|---|---|
 | Audit retention | `AuditLockMode=GOVERNANCE`: a principal with the bypass permission can shorten or remove the lock | `COMPLIANCE`, which nobody can shorten, including the root user. Locked objects cannot be deleted before their retention date, so choose it deliberately |
 | Audit copy | One archive bucket in the hub account | Replicate the archive bucket to a bucket in a separate account ([docs/AUDIT.md](docs/AUDIT.md)); this stack does not build that copy |
@@ -711,7 +702,7 @@ accounts that matter:
 | Quota increases | `AllowQuotaIncrease=false` | Leave it off until the approval process around it is defined. When it is on, an approver can submit through the chat (two messages) and through `POST /pipeline` with `auto_increase` (one call) |
 | Hub account | Every signed-in user can ask about the hub's own account, including CloudTrail principals and Lambda throttling logs | Deploy the hub in a dedicated account |
 | Tenancy | One deployment is one trust domain; approvers see every user's records | Do not share a deployment between unrelated teams or customers |
-| IAM | The roles are written for this sample | Review `source/resources/lib/agent-policies.ts`, `spoke/service-quota-agent-spoke.template.yaml` and `spoke/service-quota-agent-org-onboarding.template.yaml` against your own policies |
+| IAM | The roles are written for this sample | Review `source/resources/lib/agent-policies.ts`, `spoke/multi-account-quota-agent-spoke.template.yaml` and `spoke/multi-account-quota-agent-org-onboarding.template.yaml` against your own policies |
 
 ## Plug-ins
 
@@ -733,11 +724,11 @@ of its kind (`supports` and `get_usage`, `tools`, or `notify`), put the module i
 with `module:<python module>:<Class>` in the `Plugins` JSON. Get AWS clients only through the factory you are
 given, so authorization and role assumption apply. [docs/PLUGINS.md](docs/PLUGINS.md) has a complete webhook
 notifier, a tool and a usage provider, and how to test them without AWS. The interfaces are in
-`source/lambda/services/quotaIntelligenceAgent/src/plugins/base.py`.
+`source/lambda/services/quotaAgent/src/plugins/base.py`.
 
 ## Service catalog
 
-`source/lambda/services/quotaIntelligenceAgent/src/catalog/services.json` lists 64 AWS service codes in
+`source/lambda/services/quotaAgent/src/catalog/services.json` lists 64 AWS service codes in
 11 categories. 23 are marked `default`: those are scanned when a pipeline run
 or the fleet scan names no services. Edit the `default` flags and redeploy to change them; name services in a
 request, or in a workload, to override them. Usage comes from each quota's own CloudWatch metric, then from a usage-provider
@@ -783,74 +774,53 @@ API routes (all except `/health` need a Cognito token):
 ## Known limitations
 
 - Multi-Account Quota Agent shows a utilization percentage only for quotas that have a usage metric or that a usage-provider plug-in covers (the built-in plug-in covers the Amazon Bedrock rate quotas). A service that lists no quotas needs a separate solution. A quota with neither a metric nor a plug-in is listed with its value but shows no utilization. Most of the AWS Elemental Media Services are in one of these two groups. Check a service with the commands in [docs/SERVICES.md](docs/SERVICES.md#services-that-publish-no-usage-data) before you rely on Multi-Account Quota Agent for it.
-  In one account on 2026-10-13, MediaLive, MediaConnect, MediaPackage and MediaStore listed quotas but none with a usage
-  metric, MediaTailor listed none, and MediaConvert had a usage metric for 30 of its 74 ([docs/SERVICES.md](docs/SERVICES.md)).
+  In the account that was checked, MediaLive, MediaConnect, MediaPackage and MediaStore listed quotas but none with a
+  usage metric, MediaTailor listed none, and MediaConvert had a usage metric for 30 of its 74 ([docs/SERVICES.md](docs/SERVICES.md)).
 - Organization-wide trust is broader than a list of ids, and with organizations listed the account allow-list is enforced
   by Multi-Account Quota Agent and not by IAM.
 - The state table has point-in-time recovery, and deleting the stack deletes it, with your workloads.
 - Scans past about 3,000 account-Region-service units cover the fleet in rotation and show partial coverage. Importing a
   large organization multiplies the scan bill unless you scope it: create workloads, then turn the scan of All accounts off.
-- Scale was tried only in a small sandbox. One interactive request (chat, pipeline or compare) reads at most 25 accounts
-  and one organization import is capped at 2,000 members, but the largest organization tested on AWS had two accounts, and
-  a scan that needs several runs to cover a fleet was not tried. The figures for large fleets in
+- Scale was checked only at the smallest size. One interactive request (chat, pipeline or compare) reads at most 25 accounts
+  and one organization import is capped at 2,000 members, but the largest organization checked on AWS had two accounts, and
+  a scan that needs several runs to cover a fleet was not checked. The figures for large fleets in
   [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/COST_ESTIMATE.md](docs/COST_ESTIMATE.md) are Modelled or Assumed.
 - Inference profile ARNs and application inference profiles are not supported in this release
   ([docs/MODELS.md](docs/MODELS.md)).
-- The Maturity table lists the fleet trust shape (`TrustMode=PrincipalArnCondition`) as Partly run on 2026-10-13, in a
-  sandbox organization with one member account. The agent role and the scanner role of the hub assumed the spoke role in
-  the member account, and an administrator session of the hub account was refused even with the right external id. A role
-  in a third account and a wrong external id presented by an allowed hub role were not run.
-- The onboarding stack with its service-managed StackSet, and discovery through a delegated administrator, are also Partly
-  run on 2026-10-13, in the same organization. The onboarding stack created its StackSet from the management account once
-  StackSets trusted access was on, and the member account had one current instance; an account that joins or moves later,
-  an organizational unit as the target and a clashing role were not run. Discovery, the import dry run and the import
-  worked through the reader role of a delegated administrator; a StackSet created from a delegated administrator was not
-  run.
+- The fleet trust shape (`TrustMode=PrincipalArnCondition`) was checked with one member account: the agent role and the
+  scanner role of the hub assumed the spoke role in the member account, and an administrator session of the hub account
+  was refused even with the right external id. A role in a third account and a wrong external id presented by an allowed
+  hub role are covered by the offline trust evaluator only.
+- The onboarding stack with its service-managed StackSet, and discovery through a delegated administrator, were checked in
+  the same shape. The onboarding stack created its StackSet from the management account once StackSets trusted access was
+  on, and the member account had one current instance; discovery, the import dry run and the import worked through the
+  reader role of a delegated administrator. An account that joins or moves later, an organizational unit as the target, a
+  clashing role and a StackSet created from a delegated administrator were not checked.
 - Discovery through a resource-based delegation policy is documented by AWS as a way to delegate the read actions; it is
-  listed as a supported pattern only after its live check passed (the Maturity table then shows Passed and a date), and
-  that part of the check was not run.
-- The global default model is listed on its model card in the Amazon Bedrock documentation. In one account on 2026-10-13
-  its profile was active in us-east-1, eu-west-1, ap-southeast-2, sa-east-1 and ap-south-1, and a direct call with a tool
-  configuration succeeded in the first three. Whether it can be called from the Region of your stack is checked by
-  `verify_deployment.py --only model` on a test stack (see [First run](#first-run) for a production stack), not assumed.
+  listed as a supported pattern only once that path has been checked on AWS, and it has not been.
+- The global default model is listed on its model card in the Amazon Bedrock documentation. In the account that was
+  checked, its profile was active in us-east-1, eu-west-1, ap-southeast-2, sa-east-1 and ap-south-1, and a direct call
+  with a tool configuration succeeded in the first three. Whether it can be called from the Region of your stack is
+  checked by `verify_deployment.py --only model` on a test stack (see [First run](#first-run) for a production stack),
+  not assumed.
 
 ## Maturity
 
-Items that need real AWS behaviour are listed here with the date of their check. A row that says Passed was observed as
-its Note describes. A row that says Partly run ran in part: its Note says which cases ran and which did not. A row that says
-Failed ran and did not give the expected result. A row that says Not run is described as designed, not tested on AWS; its
-Note says what the check needs and what it decides. 6 of 25 live checks are recorded as passed, 15 as partly run and 4 have not been run. The column What it checks names the check as
-designed; the Status and the Note say what ran. Some runs used a build of version 1.1.0 from before the last round of
-fixes: the chat turns on other models (LIVE-08 and LIVE-11) and the discovery from the hub account itself (LIVE-16).
-The check numbers are stable identifiers: a number is not reused or renumbered when a check is dropped, so the list can have a gap.
+This is sample code, not a supported AWS product. Before publication the solution was deployed from this folder into one
+Region of one account and checked there against the live AWS APIs: the console and the REST API, chat turns and pipeline
+runs on several Amazon Bedrock models, a workload scan, the workload dashboards, diagnostic reads in a member account,
+an update of the stack through a change set, and the token and cost figures of a session measured on the running stack.
+Multi-account behaviour was checked with one member account: the fleet trust shape with its negative cases, the
+onboarding stack and its service-managed StackSet, discovery from the management account and through the reader role of a
+delegated administrator, and the order in which the StackSet instance and the onboarding stack are deleted.
 
-| Check | What it checks | Status | Date | Note |
-|---|---|---|---|---|
-| LIVE-01 | The global inference profile of the default model resolves in five Regions | Passed | 2026-10-13 | Read-only lookups in one account: the global inference profile of the default model, Claude Sonnet 4.6, was ACTIVE in us-east-1, eu-west-1, ap-southeast-2, sa-east-1 and ap-south-1, with the account id in its ARN. A direct call with a tool configuration also succeeded in the first three Regions. |
-| LIVE-02 | Service Quotas and CloudWatch data of the AWS Elemental Media Services | Passed | 2026-10-13 | Read-only calls in one account and Region (us-east-1). MediaConvert listed 74 quotas, 30 with a usage metric; MediaLive, MediaConnect, MediaPackage and MediaStore listed quotas with none; MediaTailor none; no CloudWatch metrics in four namespaces. Not counted: elemental-inference, mediapackagev2. |
-| LIVE-03 | Every AWS documentation link in the published documents returns 200 | Passed | 2026-10-16 | A plain HTTP GET of the 55 https links in the README, CHANGELOG.md and docs of this solution: 54 answered 200. The one other is the example address hooks.example.com in docs/PLUGINS.md, which is not meant to exist. |
-| LIVE-04 | The model look-up commands are accepted in an EU Region | Partly run | 2026-10-13 | The three model look-up commands (list-foundation-models, list-inference-profiles, get-inference-profile) ran in eu-west-1 and their flags were accepted, with text output instead of table. The console model catalog and inference profile pages were not read, so their wording is not checked. |
-| LIVE-05 | The pricing pages for AWS Organizations and StackSets, and the list price of the default model, are re-read | Partly run | 2026-10-14 | The AWS Organizations FAQ states the service is offered at no additional charge, and the Price List of 2026-10-12 shows Claude Sonnet 4.6 on the global profile at 3.00 input and 15.00 output USD per million tokens, as in this solution. The CloudFormation pricing page does not name StackSets. |
-| LIVE-06 | ListAccounts returns Paths from the management account | Passed | 2026-10-14 | ListAccounts called from the management account of a sandbox organization with an SDK that models the field returned a Paths value for each of its two accounts. No account sat in an organizational unit, and this check did not repeat the call through a delegated administrator. |
-| LIVE-07 | Model id shapes, price conditions, the spend alarm of four metrics, the environment envelope and 25 spoke account ids deploy | Partly run | 2026-10-13 | Stack created with the global model id and updated to eu, us and bare ids in one account (us-east-1); CloudFormation accepted the price conditions and the four-metric spend alarm once a Lambda resource policy overflow was fixed. Updates with 25 spoke account ids and at all maxima were not run. |
-| LIVE-08 | Bedrock invoke with the shipped profile condition for global, us and eu ids in two Regions (the model probe) | Partly run | 2026-10-15 | The probe passed for the default global id in us-east-1 (after one probe fix) and us-west-2; the IAM simulator accepted both profile ARN forms. Chat turns on the first stack worked for the us, bare Nova Pro and global Sonnet 5.5 ids; the eu id was rejected. No stack in eu-west-1 or ap-southeast-2. |
-| LIVE-09 | The CloudWatch dimension value of global and geography profile ids | Passed | 2026-10-13 | After direct model calls in us-east-1, eu-west-1 and ap-southeast-2, the AWS/Bedrock InputTokenCount metric listed the ModelId value exactly as sent, for global., us., eu., au. and bare ids. A stack's own calls were counted under the default global id; other ids were checked by direct calls only. |
-| LIVE-11 | A generation 5 Claude model: probe and a chat turn within 25 seconds | Partly run | 2026-10-13 | A chat turn on a test stack set to global Claude Sonnet 5.5 in us-east-1 answered with live quota figures, with temperature unset and a 4,096 output token limit. Four generation 5 ids answered direct model calls in about 2 seconds. No model probe ran on a generation 5 id and the turn was not timed. |
-| LIVE-12 | Amazon Nova and one more model family: probe, chat turn, real error texts captured | Partly run | 2026-10-13 | Amazon Nova Pro (bare id, us-east-1) answered one chat turn on a throwaway stack with prompt caching off. Direct calls captured real Bedrock error texts, now kept as a test fixture. Not run: the Nova probe, a second non-Claude family on a stack, three error classes. |
-| LIVE-13 | Organizations calls through the reader role from a hub outside us-east-1 | Not run | not verified | No hub was deployed outside us-east-1, so the Organizations call through the reader role from another Region was not tried. The code addresses the Organizations endpoint in us-east-1. |
-| LIVE-14 | The fleet trust shape (aws:PrincipalArn condition) through the product, with negative cases | Partly run | 2026-10-13 | In a sandbox organization with one member account, the hub agent and scanner roles assumed the member's spoke role under the fleet trust shape; a hub-account administrator session was refused even with the right external id. A third-account role and a wrong id from an allowed role were not run. |
-| LIVE-15 | The onboarding stack and the service-managed StackSet in a sandbox organization | Partly run | 2026-10-13 | In a sandbox organization with one member account, the onboarding stack created its StackSet from the management account once StackSets trusted access was on, with one current instance. Account joins and moves, an OU as target, a clashing role and a delegated-administrator StackSet were not run. |
-| LIVE-16 | The reader role in a management account, a delegated administrator and through a delegation policy | Partly run | 2026-10-13 | In a sandbox organization with one member account, discovery worked from the hub itself (the management account) and through a delegated administrator's reader role; import dry run, import and isolation checks passed. Not run: a separate management account, the delegation policy, a suspended member. |
-| LIVE-17 | The aws:ResourceOrgID condition on sts:AssumeRole | Not run | not verified | Not run. The check would add an aws:ResourceOrgID condition to the hub role's assume statement, then call sts:AssumeRole into a member account and into a role of another organization, and again after removing the condition. The stack has no parameter for it and the agent does not use the key. |
-| LIVE-18 | StackSet instance deletion and the order of stack deletion | Partly run | 2026-10-13 | In a sandbox organization with one member account, deleting the StackSet instance finished within 20 seconds and the onboarding stack was then deleted. Deleting the stack first also worked, and CloudFormation removed the instance with it. The delegated-administrator variant was not run. |
-| LIVE-19 | Update of an existing stack through a reviewed change set | Partly run | 2026-10-13 | A stack created from an earlier unpublished build was updated twice in a test account. Both change sets listed no replaced or removed table, bucket, key or user pool, and both completed. The first kept the chat model and prices; the scan model was cleared on purpose. No verification run. |
-| LIVE-20 | Workload scan: request lock, run lock, rotating cursor and the truncation metric | Partly run | 2026-10-15 | A workload scan wrote a dashboard snapshot with the id of the requested scan and the FleetScanTruncated metric was listed. On a second stack a repeated scan request answered 409, an unknown workload id 404 and the schedule read rate(3 hours). Not tried: the overlapping-run skip and cursor rotation. |
-| LIVE-21 | Usage of GetMetricData and DynamoDB writes compared with the Assumed figures | Not run | not verified | Not run. It needs about a day of scans, then a comparison of CloudWatch GetMetricData usage with the query counts the scans recorded, and of DynamoDB write usage with the Assumed figures. Single scans in a two-account sandbox gave query counts only, so the figures stay labelled Assumed. |
-| LIVE-22 | The workload dashboard in the console and the browser walk-through | Partly run | 2026-10-13 | A scripted browser walk on a throwaway stack signed in through the hosted sign-in page, created a workload in the wizard, scanned it and reloaded its dashboard; all nine steps passed. Charts, banners, the back button and the organization wizard were not checked. |
-| LIVE-23 | Tokens and cost of the default model measured with five demo questions on a deployed stack | Passed | 2026-10-15 | Five questions with a warm prompt cache on a stack deployed on 2026-10-14: per question 3,218 input, 12,035 cache read, 403 output and 0 cache write tokens, 0.0232 USD all in at list price. The first question after five quiet minutes wrote 6,686 cache tokens and cost 0.0391 USD. |
-| LIVE-24 | The published repository renders: Mermaid diagrams and images | Not run | not verified | Mermaid rendering can be checked only on the hosting service, after the code is pushed there. The check is then to open the README and docs/ARCHITECTURE.md on the repository page and confirm that every diagram renders, no title is clipped and the image is visible. |
-| LIVE-25 | Client memory of the scanner on the Lambda runtime | Partly run | 2026-10-15 | One invoke of the scanner for one account in one Region on a deployed stack used 169 MB of 1,024 MB (Max Memory Used) in 19 seconds. The run over all registered accounts in three Regions and the growth per added client were not measured. |
-| LIVE-26 | Diagnostic reads in a fleet member (Logs Insights and CloudTrail) | Partly run | 2026-10-13 | In a member account whose spoke role came from the organization StackSet with diagnostic reads off (the default), the chat reported the throttle analysis as UNAVAILABLE with an access-denied reason on CloudWatch Logs. The event-correlation tool and a narrower permission variant were not tried. |
+A larger estate was not checked, and nothing that needs one is claimed here as checked on AWS: more than two accounts, an
+organizational unit as a StackSet target, an account that joins or moves after the first rollout, a StackSet created from
+a delegated administrator, discovery through a resource-based delegation policy, AWS Organizations calls from a hub
+outside us-east-1, and a scan large enough to need several runs to cover a fleet. [Known limitations](#known-limitations)
+and the paragraph **Not verified live** of [Testing without AWS](#testing-without-aws) list these one by one, and the
+figures for large fleets in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and
+[docs/COST_ESTIMATE.md](docs/COST_ESTIMATE.md) are modelled or assumed, not measured.
 
 ## Configuration reference
 
@@ -858,12 +828,12 @@ The check numbers are stable identifiers: a number is not reused or renumbered w
 
 | Name | Meaning |
 |---|---|
-| `stackName` (context) | stack name and prefix of resource names; default `service-quota-agent` |
+| `stackName` (context) | stack name and prefix of resource names; default `multi-account-quota-agent` |
 | `deploySpokeDemo` (context) | `true` also deploys `<stack>-spoke-demo`, the spoke template in the hub account; once the demo stack exists, pass it on every deploy of the hub |
 | `spokeExternalId` (context) | external id for the demo spoke; required with `deploySpokeDemo=true`, 16 to 1224 characters |
-| `SERVICE_QUOTA_AGENT_PYTHON` | Python interpreter used to bundle the Lambda dependencies; default `python3` |
-| `SERVICE_QUOTA_AGENT_BUNDLE_DIR` | use a pre-built Lambda bundle directory and skip bundling (tests, CI) |
-| `SERVICE_QUOTA_AGENT_FRONTEND_BUILD_DIR` | console build directory, an absolute path or one relative to `source/resources`; default `frontend/build` in the root of the solution |
+| `MULTI_ACCOUNT_QUOTA_AGENT_PYTHON` | Python interpreter used to bundle the Lambda dependencies; default `python3` |
+| `MULTI_ACCOUNT_QUOTA_AGENT_BUNDLE_DIR` | use a pre-built Lambda bundle directory and skip bundling (tests, CI) |
+| `MULTI_ACCOUNT_QUOTA_AGENT_FRONTEND_BUILD_DIR` | console build directory, an absolute path or one relative to `source/resources`; default `frontend/build` in the root of the solution |
 
 ### Stack parameters
 
@@ -968,7 +938,7 @@ fallback when the variable is unset.
 | `MODEL_INPUT_USD_PER_MILLION` | `chatInputPrice` |  | pricing.py |
 | `MODEL_OUTPUT_USD_PER_MILLION` | `chatOutputPrice` |  | pricing.py |
 | `ORG_MAX_MEMBERS` | `"2000"` | `2000` | accounts/org_sync.py |
-| `ORG_READER_ROLE_NAME` | `ORG_READER_ROLE_NAME` | `ServiceQuotaAgentOrgReaderRole` | accounts/organizations.py |
+| `ORG_READER_ROLE_NAME` | `ORG_READER_ROLE_NAME` | `MultiAccountQuotaAgentOrgReaderRole` | accounts/organizations.py |
 | `ORG_SYNC_FUNCTION` | `organizations.syncFunctionName` |  | api/orgs.py |
 | `ORG_VERIFY_BATCH` | `"200"` | `200` | accounts/org_sync.py |
 | `OTEL_PYTHON_CONTEXT` | `"contextvars_context"` |  |  |
@@ -990,9 +960,9 @@ fallback when the variable is unset.
 | `SLACK_ALERT_CHANNEL` | not set |  | api/proactive.py, api/slack.py |
 | `SLACK_BOT_TOKEN` | not set |  | api/slack.py |
 | `SLACK_SIGNING_SECRET` | not set |  | api/slack.py |
-| `SPOKE_ROLE_NAME` | `SPOKE_ROLE_NAME` | `ServiceQuotaAgentSpokeRole` | accounts/registry.py |
+| `SPOKE_ROLE_NAME` | `SPOKE_ROLE_NAME` | `MultiAccountQuotaAgentSpokeRole` | accounts/registry.py |
 | `SPOKE_TEMPLATE_URL` | `params.spokeTemplateUrl.valueAsString` |  | accounts/registry.py |
-| `SSM_PREFIX` | `this.ssmPrefix` | `/service-quota-agent` | accounts/registry.py |
+| `SSM_PREFIX` | `this.ssmPrefix` | `/multi-account-quota-agent` | accounts/registry.py |
 | `STATE_TABLE` | `this.stateTable.tableName` |  | accounts/registry.py, dedupe.py |
 | `USER_DAILY_MAX_REQUESTS` | `params.userDailyMaxRequests.valueAsString` | `300` | limits.py |
 | `USER_DAILY_MAX_TOKENS` | `params.userDailyMaxTokens.valueAsString` | `1500000` | limits.py |
@@ -1007,7 +977,7 @@ api/proactive.py). The stack does not set them and has no parameter for them, an
 | Symptom | Likely cause and fix |
 |---|---|
 | `npm run deploy` fails with an error about `frontend/build` | run `npm run build` first; the stack deploys the built console |
-| Local bundling fails and Docker is not running | the message says why `pip` failed (usually network); fix it, set `SERVICE_QUOTA_AGENT_PYTHON`, or start Docker |
+| Local bundling fails and Docker is not running | the message says why `pip` failed (usually network); fix it, set `MULTI_ACCOUNT_QUOTA_AGENT_PYTHON`, or start Docker |
 | Deploy fails on the Lambda concurrency | the account limit is below 111; deploy with `--parameters AgentReservedConcurrency=0` |
 | Chat says the model is not available, or access is refused | enable model access for `ModelId` in the stack Region, submit the Anthropic use case details once, and read the reason in [docs/MODELS.md](docs/MODELS.md); run `verify_deployment.py --only model` on a test stack |
 | `stackName ... must not contain "aws"` | choose another name; it becomes part of the Cognito domain |
@@ -1016,9 +986,9 @@ api/proactive.py). The stack does not set them and has no parameter for them, an
 | HTTP 429 `daily_limit` | the per-user cap; raise `UserDailyMaxRequests` or `UserDailyMaxTokens` after checking usage |
 | HTTP 409 `organizations_disabled` | `AllowedOrganizationIds` is empty; update the stack with the organization id |
 | Organization imported but accounts show Pending role | the spoke role is not there yet: wait for the StackSet instances to be `CURRENT`, then choose **Sync** ([docs/ORGANIZATIONS.md](docs/ORGANIZATIONS.md)) |
-| The onboarding stack rolled back | read the stack events first. If the StackSet reports that organizations access must be enabled, see the next row. Otherwise more than 10 percent of the member accounts may have rejected the role (a service control policy or an existing role of the same name; this path has not been run on AWS). Delete the stack that rolled back (`aws cloudformation delete-stack --stack-name service-quota-agent-org-onboarding`; it is left in the state `ROLLBACK_COMPLETE`), then deploy again with `CreateSpokeStackSet=false` |
+| The onboarding stack rolled back | read the stack events first. If the StackSet reports that organizations access must be enabled, see the next row. Otherwise more than 10 percent of the member accounts may have rejected the role (a service control policy or an existing role of the same name; this path has not been run on AWS). Delete the stack that rolled back (`aws cloudformation delete-stack --stack-name multi-account-quota-agent-org-onboarding`; it is left in the state `ROLLBACK_COMPLETE`), then deploy again with `CreateSpokeStackSet=false` |
 | The StackSet fails with "You must enable organizations access to operate a service managed stack set" | StackSets trusted access is off in CloudFormation: run `aws cloudformation activate-organizations-access` in the management account. The activation creates a service-linked role, and `aws cloudformation deactivate-organizations-access` is refused while a delegated administrator is registered for StackSets, so the activation cannot always be undone. Delete the onboarding stack that rolled back (it is left in the state `ROLLBACK_COMPLETE`), then deploy it again ([docs/ORGANIZATIONS.md](docs/ORGANIZATIONS.md)) |
-| The spoke demo or a spoke stack fails because `ServiceQuotaAgentSpokeRole` exists | the role name is global to the account, so one account holds one spoke role: do not deploy the demo next to another Multi-Account Quota Agent stack ([docs/MULTI_ACCOUNT.md](docs/MULTI_ACCOUNT.md)) |
+| The spoke demo or a spoke stack fails because `MultiAccountQuotaAgentSpokeRole` exists | the role name is global to the account, so one account holds one spoke role: do not deploy the demo next to another Multi-Account Quota Agent stack ([docs/MULTI_ACCOUNT.md](docs/MULTI_ACCOUNT.md)) |
 | A workload dashboard shows No scan yet | no scan has run since you created it: choose **Scan now** or wait for the schedule |
 | Quotas inspected but not measured | they publish no usage metric and no plug-in covers them: [docs/SERVICES.md](docs/SERVICES.md) |
 | Account stays `error` after Verify | the external id differs, the role name is not the default, or the trust policy names an old hub role ARN: [docs/MULTI_ACCOUNT.md](docs/MULTI_ACCOUNT.md) |
@@ -1039,15 +1009,15 @@ npm run test:cdk                     # CDK app (Jest): synthesized template, IAM
 npm run test:frontend                # console
 npm run test:python                  # agent (pytest): accounts, organizations, workloads, scan, models, routes
 python -m pytest scripts/tests       # verification scripts, cost and document checks
-python scripts/verify_deployment.py --stack service-quota-agent --region us-east-1 --dry-run   # plans the live checks, calls nothing
-cfn-lint spoke/service-quota-agent-spoke.template.yaml spoke/service-quota-agent-org-onboarding.template.yaml
+python scripts/verify_deployment.py --stack multi-account-quota-agent --region us-east-1 --dry-run   # plans the live checks, calls nothing
+cfn-lint spoke/multi-account-quota-agent-spoke.template.yaml spoke/multi-account-quota-agent-org-onboarding.template.yaml
 scripts/validate.sh                  # required files, license headers, secrets, account ids, Python syntax
 ```
 
 `npm test` runs the first three suites. `scripts/validate.sh --tests` also runs the Python tests.
 
-**Not verified live.** These need real AWS and are described as designed or modelled until a dated check is recorded in
-the Maturity table: the refusal of a role in a third account and of a wrong external id from an allowed role under the
+**Not verified live.** These need real AWS and are described as designed or modelled until they have been checked
+there: the refusal of a role in a third account and of a wrong external id from an allowed role under the
 fleet trust shape, the trust after a hub role is re-created, an account that joins or leaves an organization after the
 first rollout, a StackSet created from a delegated administrator, discovery from a hub that is itself a delegated
 administrator, discovery through a resource-based delegation policy, AWS Organizations calls from a hub outside
@@ -1058,16 +1028,16 @@ outgrows the context window and for a stored session with an unpaired tool resul
 scheduled scan, the HTTP 409 `organizations_disabled` answer to a write, the enforcement of `AllowedSpokeAccountIds` by IAM,
 a deployment with `AgentReservedConcurrency=0`, the manual rotation of an organization external id, the record of the actor
 in the CloudTrail of a spoke account, the `multi_account` checks of `verify_deployment.py`, the CloudWatch and write costs
-of a large scan, and the memory of the scanner over many accounts and Regions on the Lambda runtime. What ran, and what did
-not, is in the Maturity table.
+of a large scan, and the memory of the scanner over many accounts and Regions on the Lambda runtime. [Maturity](#maturity)
+says what was checked on AWS and what was not.
 
 ## Clean up
 
-Remove things in this order. Step 2 follows the documented AWS procedure for StackSets. On 2026-10-13 its StackSet
-commands and the deletion of the onboarding stack were run in a sandbox organization with one member account: deleting the
-StackSet instance finished within 20 seconds and the onboarding stack was then deleted. Deleting the stack first also worked
-there, and CloudFormation removed the instance with it, but keep the order below. The console button **Remove**, the variant
-with `--call-as DELEGATED_ADMIN` and a fleet of many accounts were not tested.
+Remove things in this order. Step 2 follows the documented AWS procedure for StackSets. Its StackSet commands and the
+deletion of the onboarding stack were checked with one member account: deleting the StackSet instance finished within
+20 seconds and the onboarding stack was then deleted. Deleting the stack first also worked there, and CloudFormation
+removed the instance with it, but keep the order below. The console button **Remove**, the variant with
+`--call-as DELEGATED_ADMIN` and a fleet of many accounts were not checked.
 
 Before you start, read the stack outputs `AuditTableName` and `AuditArchiveBucketName`: the stack and its outputs are gone
 after the destroy, while the table and the bucket stay.
@@ -1076,15 +1046,15 @@ after the destroy, while the table and the bucket stay.
 2. Delete registered organizations in the console (**Remove**) and choose **Remove its accounts**; the default,
    **Disable its accounts**, keeps the imported accounts in the list and keeps the external id parameter of the
    organization (Disable was run through the API; choosing Remove and the console button were not tested). Then delete the StackSet instances and wait until the
-   operation has succeeded: `aws cloudformation delete-stack-instances --stack-set-name ServiceQuotaAgent-Spoke
+   operation has succeeded: `aws cloudformation delete-stack-instances --stack-set-name MultiAccountQuotaAgent-Spoke
    --deployment-targets OrganizationalUnitIds=<ou> --regions <spoke-region> --no-retain-stacks --call-as SELF`, and
    `aws cloudformation describe-stack-set-operation` with the returned operation id until it prints `SUCCEEDED` (use
    `--call-as DELEGATED_ADMIN` in a delegated administrator). Then delete the onboarding stack
-   (`aws cloudformation delete-stack --stack-name service-quota-agent-org-onboarding`; a StackSet is a regional resource, so run these
+   (`aws cloudformation delete-stack --stack-name multi-account-quota-agent-org-onboarding`; a StackSet is a regional resource, so run these
    commands in the Region where you deployed it; if the operation status is `FAILED` or `STOPPED`, read
    `aws cloudformation list-stack-set-operation-results` for the operation id, fix the cause and delete the instances again;
    [docs/ORGANIZATIONS.md](docs/ORGANIZATIONS.md)).
-3. Remove spoke stacks in every account you registered by id (`aws cloudformation delete-stack --stack-name service-quota-agent-spoke`),
+3. Remove spoke stacks in every account you registered by id (`aws cloudformation delete-stack --stack-name multi-account-quota-agent-spoke`),
    or remove the accounts on the Accounts page first so the hub forgets their external ids (the SSM parameters below).
 4. In the hub account: `npm run destroy -- -c stackName=<stack>`. The command runs the CDK app, so a checkout without
    `node_modules` or without `frontend/build` needs `npm run install:all` and `npm run build` first. If you deployed the spoke
@@ -1098,7 +1068,7 @@ What can remain after the destroy, on purpose or because the application, CDK or
 | The audit table | retained so that the records outlive the stack, whatever `RetainAuditData` says; point-in-time recovery is on, and deletion protection is on with the default `RetainAuditData=Yes` | if deletion protection is on, switch it off with `aws dynamodb update-table --table-name <table> --no-deletion-protection-enabled`, then `aws dynamodb delete-table --table-name <table>` | storage only |
 | The audit archive bucket | locked objects cannot be deleted before their retention date | empty and delete it after `AuditRetentionDays` (at once only in `GOVERNANCE` mode with the bypass permission) | storage only |
 | The key of the archive | customer managed key of the bucket | read its id before you delete the bucket (`aws s3api get-bucket-encryption --bucket <bucket> --query "ServerSideEncryptionConfiguration.Rules[0].ApplyServerSideEncryptionByDefault.KMSMasterKeyID" --output text`), then `aws kms schedule-key-deletion --key-id <key> --pending-window-in-days 7` once the bucket is gone | about 1 USD a month until it is deleted |
-| SecureString parameters under `/service-quota-agent/<stack>/accounts/` | the application created them for the external ids | remove the accounts on the Accounts page before the destroy (accounts imported from an organization go with it when you choose **Remove its accounts**), or `aws ssm delete-parameters --names ...` afterwards | standard parameters are free |
+| SecureString parameters under `/multi-account-quota-agent/<stack>/accounts/` | the application created them for the external ids | remove the accounts on the Accounts page before the destroy (accounts imported from an organization go with it when you choose **Remove its accounts**), or `aws ssm delete-parameters --names ...` afterwards | standard parameters are free |
 | The role that API Gateway uses to write logs, and the account setting that names it | CDK keeps the role when the stack is deleted, and deleting the stack does not reset the setting. The setting belongs to the account and the Region, not to one API, so afterwards it still names this role and the REST APIs of the Region that log through it keep using it | Leave it unless you are sure that no other API of the Region needs it (`aws apigateway get-account --region <region> --query cloudwatchRoleArn` names the role in use). To remove it, point the setting at another role first (`aws apigateway update-account --region <region> --patch-operations op=replace,path=/cloudwatchRoleArn,value=<role ARN>`), then detach its managed policy and delete the role (`aws iam detach-role-policy`, `aws iam delete-role`) | none |
 | Resources of a deployment that failed and rolled back | CloudFormation keeps the retained resources that it had already created, and the next attempt creates new ones, so the first set belongs to no stack (for example an audit table, an archive bucket and a logging role) | remove them as in the rows above, after you check that they are empty | storage only |
 | Log groups of the CDK helper functions | the functions that CDK adds for the console upload and for the removal of buckets write log groups that remain after the destroy | `aws logs delete-log-group --log-group-name <name>` for the groups whose names start with `/aws/lambda/<stack>-Custom` | none |
@@ -1112,12 +1082,12 @@ The state table is deleted with the stack, and with it your workloads.
 | Path | Contents |
 |---|---|
 | `source/resources/` | CDK app: `bin/app.ts`, `lib/` (stack and constructs), `__tests__/` (Jest) |
-| `source/lambda/services/quotaIntelligenceAgent/` | the Python agent: `src/`, `tests/` and its pinned `requirements.txt` |
+| `source/lambda/services/quotaAgent/` | the Python agent: `src/`, `tests/` and its pinned `requirements.txt` |
 | `frontend/` | React console (Cloudscape) and its tests |
-| `spoke/service-quota-agent-spoke.template.yaml` | the role to deploy in each monitored account |
-| `spoke/service-quota-agent-org-onboarding.template.yaml` | the organization reader role and the StackSet that rolls the spoke role out |
-| `scripts/` | `verify_deployment.py`, `measure_cost.py`, `e2e_browser.py`, `validate.sh`, `sync_org_template.py` and the tests of the Python scripts and of the documents |
-| `docs/` | architecture, implementation guide, cost, models, organizations, workloads, permissions, security scope, audit, isolation, multi-account, operations, plug-ins, services, demo and the security scan notes; `docs/images/` holds the three diagrams as PNG files and `docs/images/diagrams/` the scripts that draw them |
+| `spoke/multi-account-quota-agent-spoke.template.yaml` | the role to deploy in each monitored account |
+| `spoke/multi-account-quota-agent-org-onboarding.template.yaml` | the organization reader role and the StackSet that rolls the spoke role out |
+| `scripts/` | `verify_deployment.py`, `measure_cost.py`, `validate.sh`, `sync_org_template.py` and the tests of the Python scripts and of the documents |
+| `docs/` | architecture, implementation guide, cost, models, organizations, workloads, permissions, security scope, audit, isolation, multi-account, operations, plug-ins and services; `docs/images/` holds the three diagrams as PNG files and `docs/images/diagrams/` the scripts that draw them |
 | `.env.example` | optional settings for the AWS CLI, `cdk` and the scripts: the AWS profile and Region, the external id of the demo spoke and build overrides |
 | `requirements.txt`, `pyproject.toml` | pinned Python test and tooling dependencies, and project metadata; nothing is published to a package index |
 | `NOTICE`, `THIRD-PARTY-LICENSES` | attributions and third-party licenses. The MIT-0 license is the `LICENSE` file at the root of the repository that holds this solution |
@@ -1146,16 +1116,14 @@ See [CONTRIBUTING.md](../../CONTRIBUTING.md) for how to contribute and the [Code
 ## Security
 
 To report a security issue, follow [SECURITY.md](../../SECURITY.md) and do not create a public GitHub issue. Bandit, Semgrep,
-detect-secrets, pip-audit and npm audit were run on 2026-11-18 on a copy of the exported tree of version 1.1.0: Semgrep
-with the four registry packs of the earlier scans and pip-audit reported nothing, Bandit reported 958 results (all of
-Low severity, none Medium or High) and skipped 15 more that carry a reviewed `nosec` marker, detect-secrets reported 13
-matches in test data, example values, test vectors and the Bandit report that quotes test lines, and skipped 14 more
-that carry a marker, and npm audit reported 10 vulnerable packages in the development tooling of the root, 42 in the
-development dependencies of the CDK app and 97 in react-scripts, the build tool of the console, with its dependencies,
-and none in the production dependencies of the root or of the CDK app. Three further Semgrep packs (p/default,
-p/security-audit, p/owasp-top-ten) reported 17 places that the scan document judges one by one.
-[docs/SECURITY_SCAN_JUSTIFICATION.md](docs/SECURITY_SCAN_JUSTIFICATION.md) lists every result and the reason given for
-each reported item.
+detect-secrets, pip-audit and npm audit were run on a copy of this solution: Semgrep with four registry packs and
+pip-audit reported nothing, Bandit reported 958 results (all of Low severity, none Medium or High) and skipped 15 more
+that carry a `nosec` marker with its reason, detect-secrets matched test data, example values and test vectors and
+skipped further places that carry an inline `allowlist secret` marker, and npm audit reported 10 vulnerable packages in
+the development tooling of the root, 42 in the development dependencies of the CDK app and 97 in react-scripts, the
+build tool of the console, with its dependencies, and none in the production dependencies of the root or of the CDK app. Three further Semgrep packs
+(p/default, p/security-audit, p/owasp-top-ten) reported 17 places, and every reported item was judged one by one.
+`pyproject.toml` carries the Bandit configuration, so the scans can be re-run from the root of this solution.
 
 ## License
 

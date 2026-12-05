@@ -16,12 +16,12 @@ An imported account is an ordinary registered account, so everything below about
 
 ```text
  signed-in user --> API --> agent Lambda (hub)                       spoke account (any organization)
-                              |  sts:AssumeRole                      +----------------------------+
-                              |  RoleSessionName = qs-<actor sub>    | ServiceQuotaAgentSpokeRole        |
-                              |  ExternalId from SSM SecureString    |  trust: exact hub role ARN |
-                              +------------------------------------->|  + ExternalId condition    |
-                                 temporary credentials, 1 hour       |  read-only permissions     |
-                                                                     +----------------------------+
+                              |  sts:AssumeRole                      +---------------------------------+
+                              |  RoleSessionName = qs-<actor sub>    | MultiAccountQuotaAgentSpokeRole |
+                              |  ExternalId from SSM SecureString    |  trust: exact hub role ARN      |
+                              +------------------------------------->|  + ExternalId condition         |
+                                 temporary credentials, 1 hour       |  read-only permissions          |
+                                                                     +---------------------------------+
 ```
 
 ## The trust model
@@ -40,7 +40,7 @@ Three things follow:
   and not the account.
 - **The ExternalId prevents a confused-deputy request.** The hub generates a random value (a UUID in hex) when
   you register an account, shows it once, and stores it as an SSM SecureString at
-  `/service-quota-agent/<stack>/accounts/<account id>/external-id`. The spoke's trust policy must carry the same value.
+  `/multi-account-quota-agent/<stack>/accounts/<account id>/external-id`. The spoke's trust policy must carry the same value.
 - **Every assumption is attributable.** The hub sets the session name to `qs-` followed by the first 20
   characters of the actor's Cognito `sub` (characters outside `A-Za-z0-9+=,.@-` become `-`), and tags the
   session `qs-actor` (full sub) and `qs-correlation` (the request's correlation id). The spoke's CloudTrail
@@ -58,13 +58,13 @@ queries but create or change no resource), the ten named `ec2` Describe actions 
 increases is present only if you set `AllowIncreaseRequests=true` (default false). With it, the role may request
 increases only for quotas of its own account and only in the Regions of `IncreaseRegions` (the Region of the stack when
 it is empty), so list every Region that you registered for the account. The template is
-`spoke/service-quota-agent-spoke.template.yaml`; read it before you deploy it.
+`spoke/multi-account-quota-agent-spoke.template.yaml`; read it before you deploy it.
 
-**Trust modes.** The spoke template has a parameter `TrustMode`. `RoleArn` (the default) trusts the two hub roles by exact ARN, as described above. `PrincipalArnCondition` trusts the hub account and requires the hub role ARNs through `aws:PrincipalArn`, which does not turn the ARN into a role id the way an exact `Principal` does; use it for fleets. AWS saves an exact role ARN in a `Principal` as an immutable role id, so when the hub role is deleted and created again every spoke that named it must be edited, while a condition on `aws:PrincipalArn` is not converted ([principal](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_principal.html)). The organization template always uses `PrincipalArnCondition`. This shape is covered by an offline trust evaluator and was checked on AWS in part on 2026-10-13, with one hub account and one member account whose spoke role the organization template created ([ORGANIZATIONS.md](ORGANIZATIONS.md), Security notes, says what ran). That the trust keeps working after a hub role is re-created follows from the AWS documentation linked above and was not tested.
+**Trust modes.** The spoke template has a parameter `TrustMode`. `RoleArn` (the default) trusts the two hub roles by exact ARN, as described above. `PrincipalArnCondition` trusts the hub account and requires the hub role ARNs through `aws:PrincipalArn`, which does not turn the ARN into a role id the way an exact `Principal` does; use it for fleets. AWS saves an exact role ARN in a `Principal` as an immutable role id, so when the hub role is deleted and created again every spoke that named it must be edited, while a condition on `aws:PrincipalArn` is not converted ([principal](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_principal.html)). The organization template always uses `PrincipalArnCondition`. This shape is covered by an offline trust evaluator and was checked on AWS in part, with one hub account and one member account whose spoke role the organization template created ([ORGANIZATIONS.md](ORGANIZATIONS.md), Security notes, says what ran). That the trust keeps working after a hub role is re-created follows from the AWS documentation linked above and was not tested.
 
-The hub's agent role may call `sts:AssumeRole` and `sts:TagSession` on `arn:aws:iam::*:role/ServiceQuotaAgentSpokeRole`
+The hub's agent role may call `sts:AssumeRole` and `sts:TagSession` on `arn:aws:iam::*:role/MultiAccountQuotaAgentSpokeRole`
 (set the stack parameter `AllowedSpokeAccountIds`, at most 25 ids, to narrow this to a list of accounts; when `AllowedOrganizationIds` is set the role-name wildcard applies and Multi-Account Quota Agent enforces both lists itself), read the
-SSM parameters under `/service-quota-agent/<stack>/` and write or delete only the ones under `/service-quota-agent/<stack>/accounts/`.
+SSM parameters under `/multi-account-quota-agent/<stack>/` and write or delete only the ones under `/multi-account-quota-agent/<stack>/accounts/`.
 
 ## Register an account
 
@@ -85,7 +85,7 @@ no longer assume the role even if the role still exists. Delete the spoke stack 
 
 Parameters of the template: `HubAccountId`, `HubAgentRoleArn` (the stack output `AgentRoleArn` of the hub's agent role),
 `HubScannerRoleArn` (the stack output `ScannerRoleArn`; required for the scheduled fleet scan, and the scan skips the
-account when it is left empty), `ExternalId`, `SpokeRoleName` (default `ServiceQuotaAgentSpokeRole`; keep it, the hub policy names it),
+account when it is left empty), `ExternalId`, `SpokeRoleName` (default `MultiAccountQuotaAgentSpokeRole`; keep it, the hub policy names it),
 `AllowIncreaseRequests` (default `false`), `IncreaseRegions` (comma-separated Regions in which the increase permission applies when `AllowIncreaseRequests` is `true`; the stack Region when empty), `EnableTrustedAdvisor` (default `true`), `TrustMode` (`RoleArn` by default, or `PrincipalArnCondition` for fleets), `EnableLogsInsights` and `EnableCloudTrailLookup` (both `true` by default; they switch the `ThrottleEventQueries` and `CloudTrailLookup` statements, and the organization template passes `false` unless you ask for diagnostic reads).
 
 ### 1. One account: `aws cloudformation deploy`
@@ -94,8 +94,8 @@ Run in the spoke account:
 
 ```bash
 aws cloudformation deploy \
-  --stack-name service-quota-agent-spoke \
-  --template-file spoke/service-quota-agent-spoke.template.yaml \
+  --stack-name multi-account-quota-agent-spoke \
+  --template-file spoke/multi-account-quota-agent-spoke.template.yaml \
   --capabilities CAPABILITY_NAMED_IAM \
   --parameter-overrides \
       HubAccountId=<hub account id> \
@@ -104,7 +104,7 @@ aws cloudformation deploy \
       ExternalId=<external id shown at registration>
 ```
 
-The registration response contains this command with your values filled in, including `HubScannerRoleArn`. Run it from the root of the solution (the folder that holds `package.json`), where the command finds `spoke/service-quota-agent-spoke.template.yaml`. When the hub parameter `SpokeTemplateUrl` is set, the command first downloads the template into the current folder, and it runs from any folder that you can write to.
+The registration response contains this command with your values filled in, including `HubScannerRoleArn`. Run it from the root of the solution (the folder that holds `package.json`), where the command finds `spoke/multi-account-quota-agent-spoke.template.yaml`. When the hub parameter `SpokeTemplateUrl` is set, the command first downloads the template into the current folder, and it runs from any folder that you can write to.
 
 ### 2. Many accounts: a StackSet
 
@@ -119,8 +119,8 @@ account is registered as a delegated administrator for StackSets; the details ar
 [ORGANIZATIONS.md](ORGANIZATIONS.md#trusted-access-for-stacksets-check-it-activate-it). Then deploy to organizational units:
 
 ```bash
-aws cloudformation create-stack-set --stack-set-name service-quota-agent-spoke \
-  --template-body file://spoke/service-quota-agent-spoke.template.yaml \
+aws cloudformation create-stack-set --stack-set-name multi-account-quota-agent-spoke \
+  --template-body file://spoke/multi-account-quota-agent-spoke.template.yaml \
   --capabilities CAPABILITY_NAMED_IAM \
   --permission-model SERVICE_MANAGED --auto-deployment Enabled=true,RetainStacksOnAccountRemoval=false \
   --parameters ParameterKey=HubAccountId,ParameterValue=<hub account id> \
@@ -128,7 +128,7 @@ aws cloudformation create-stack-set --stack-set-name service-quota-agent-spoke \
                ParameterKey=HubScannerRoleArn,ParameterValue=<hub scanner role ARN> \
                ParameterKey=ExternalId,ParameterValue=<external id>
 
-aws cloudformation create-stack-instances --stack-set-name service-quota-agent-spoke \
+aws cloudformation create-stack-instances --stack-set-name multi-account-quota-agent-spoke \
   --deployment-targets OrganizationalUnitIds=<ou-id> --regions <one Region>
 ```
 
@@ -140,11 +140,11 @@ the administration role in the StackSet administrator account and an execution r
 CloudFormation documentation lists the templates), then target account ids:
 
 ```bash
-aws cloudformation create-stack-set --stack-set-name service-quota-agent-spoke \
-  --template-body file://spoke/service-quota-agent-spoke.template.yaml --capabilities CAPABILITY_NAMED_IAM \
+aws cloudformation create-stack-set --stack-set-name multi-account-quota-agent-spoke \
+  --template-body file://spoke/multi-account-quota-agent-spoke.template.yaml --capabilities CAPABILITY_NAMED_IAM \
   --permission-model SELF_MANAGED --parameters <same parameters as above>
 
-aws cloudformation create-stack-instances --stack-set-name service-quota-agent-spoke \
+aws cloudformation create-stack-instances --stack-set-name multi-account-quota-agent-spoke \
   --accounts <account id> <another account id> --regions <one Region>
 ```
 
@@ -162,7 +162,7 @@ For an organization, use the onboarding template instead: it uses one external i
 ### 3. The console
 
 In the spoke account open CloudFormation, **Create stack**, **With new resources**, upload
-`spoke/service-quota-agent-spoke.template.yaml` (or paste the `SPOKE_TEMPLATE_URL` the hub shows), enter the parameters,
+`spoke/multi-account-quota-agent-spoke.template.yaml` (or paste the `SPOKE_TEMPLATE_URL` the hub shows), enter the parameters,
 acknowledge that the stack creates an IAM role, and create it. The output `SpokeRoleArn` is the role the hub will
 assume.
 
@@ -185,7 +185,7 @@ synthesized template, unlike a spoke you deploy yourself). If the hub cannot reg
 reads the id the hub generated and updates the parameter with a stack update instead (`--no-update-spoke` forbids
 that). This is for demonstrations; the real use is other accounts. The script checks only this same-account demo spoke (`--spoke-role-arn` must name a role in the hub account); check a spoke in another account with **Verify**, as described above.
 
-The role the spoke template creates is always named `ServiceQuotaAgentSpokeRole`, and an IAM role name is unique in the account. The demo stack therefore cannot be deployed next to another Multi-Account Quota Agent stack, or another stack that creates `ServiceQuotaAgentSpokeRole`, in the same account: the second deployment fails with an "already exists" error. Use a second account for that, or remove the other stack first. Destroy the demo with the hub: `npm run destroy -- --all -c stackName=<stack> -c deploySpokeDemo=true -c spokeExternalId=$EXT` from the root of the solution (the folder that holds `package.json`).
+The role the spoke template creates is always named `MultiAccountQuotaAgentSpokeRole`, and an IAM role name is unique in the account. The demo stack therefore cannot be deployed next to another Multi-Account Quota Agent stack, or another stack that creates `MultiAccountQuotaAgentSpokeRole`, in the same account: the second deployment fails with an "already exists" error. Use a second account for that, or remove the other stack first. Destroy the demo with the hub: `npm run destroy -- --all -c stackName=<stack> -c deploySpokeDemo=true -c spokeExternalId=$EXT` from the root of the solution (the folder that holds `package.json`).
 
 Once the demo stack exists, repeat `--all`, `--context deploySpokeDemo=true` and `--context spokeExternalId=...` on every later deploy of the hub, and qualify each `--parameters` with the stack it belongs to (`<stack>:Name=Value`). The demo stack imports two outputs of the hub stack, and CloudFormation does not allow a change to an output that another stack imports ([exported outputs](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-stack-exports.html)). The [implementation guide](IMPLEMENTATION_GUIDE.md), section 5, has the full command.
 
@@ -205,7 +205,7 @@ of a role per cache fill is audited (`accounts.*`, `account.assume_role`). See `
 ## Where the actor shows up in CloudTrail
 
 In the spoke account, a role session looks like
-`arn:aws:sts::<spoke account>:assumed-role/ServiceQuotaAgentSpokeRole/qs-<first 20 characters of the actor's sub>`.
+`arn:aws:sts::<spoke account>:assumed-role/MultiAccountQuotaAgentSpokeRole/qs-<first 20 characters of the actor's sub>`.
 Find the assumption and the calls made in it:
 
 ```bash
@@ -243,9 +243,9 @@ history can lag by up to 15 minutes. `scripts/verify_deployment.py --only cloudt
 | Chat and Verify work, but the scheduled fleet scan reports `AccessDenied` for the account | the spoke was deployed without `HubScannerRoleArn`, so only the agent role is trusted | redeploy the spoke with `HubScannerRoleArn` set to the hub's `ScannerRoleArn` output |
 | Works for approvers, not for a user | the user's groups do not intersect `allowed_groups` | add the group to the account (register again, or update the entry) |
 | `NoSuchEntity` | the role does not exist or has another name | deploy the template with `SpokeRoleName` left at its default |
-| The spoke demo, or a second spoke stack, fails with "already exists" for `ServiceQuotaAgentSpokeRole` | the role name is global to the account, so one account holds one spoke role | deploy the demo in an account that has no other Multi-Account Quota Agent stack, or delete the other stack first |
+| The spoke demo, or a second spoke stack, fails with "already exists" for `MultiAccountQuotaAgentSpokeRole` | the role name is global to the account, so one account holds one spoke role | deploy the demo in an account that has no other Multi-Account Quota Agent stack, or delete the other stack first |
 | Fails only in some Regions | the Region is not in the account's `regions`, or not enabled in the account | add the Region to the registration; enable it in the account |
-| An organization blocks assumption | a service control policy denies `sts:AssumeRole` or the hub principal | allow it for `ServiceQuotaAgentSpokeRole` and the hub role ARN |
+| An organization blocks assumption | a service control policy denies `sts:AssumeRole` or the hub principal | allow it for `MultiAccountQuotaAgentSpokeRole` and the hub role ARN |
 | Registration returned no external id | the account was already registered | remove it and register again; the id is generated only at registration |
 | Status `error` after working | the role or trust policy changed in the spoke | Verify again; the reason is in the response and in `accounts.verified` events |
 | An imported account shows `pending_role` | the spoke role is not there yet (the StackSet is still running, or the account is outside the target OUs) or the external id differs | wait for the StackSet instances to be `CURRENT`, then choose **Sync**; see [ORGANIZATIONS.md](ORGANIZATIONS.md) |
